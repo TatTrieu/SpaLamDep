@@ -18,17 +18,18 @@ def auth_user(username, password):
     return None
 
 
-def add_user(name, username, password, phone=None):
-    # Kiểm tra trùng username trước khi lưu
+def add_user(name, username, password, phone):
     if User.query.filter_by(username=username.strip()).first():
         raise Exception("Tên đăng nhập đã tồn tại!")
+    if User.query.filter_by(phone=phone.strip()).first():
+        raise Exception("Số điện thoại này đã được đăng ký!")
 
     password = hashlib.md5(password.strip().encode('utf-8')).hexdigest()
     u = User(
         name=name.strip(),
+        phone=phone.strip(),
         username=username.strip(),
         password=password,
-        phone=phone.strip() if phone else None,
         user_role=UserRole.USER
     )
     db.session.add(u)
