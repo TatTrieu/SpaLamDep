@@ -1,10 +1,75 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <title>Title</title>
-</head>
-<body>
+{% extends 'layout/base.html' %}
 
-</body>
-</html>
+{% block title %}Trang chủ - Quản lý Spa{% endblock %}
+
+{% block content %}
+<div class="p-4 mb-4 bg-light rounded-3 border">
+    <h2 class="fw-bold text-dark">Chào mừng đến với Hệ thống Quản lý Spa</h2>
+    <p class="mb-2">
+        Tài khoản đăng nhập: <strong>{{ current_user.name }}</strong> ({{ current_user.username }})
+    </p>
+    <span class="badge bg-primary">Vai trò: {{ current_user.user_role.name }}</span>
+</div>
+
+<div class="row g-3">
+    {% if current_user.user_role.name == 'USER' %}
+    <div class="col-md-4">
+        <div class="card h-100 shadow-sm">
+            <div class="card-body">
+                <h5 class="card-title fw-bold">Đặt lịch dịch vụ</h5>
+                <p class="card-text text-muted">Chọn liệu trình làm đẹp và đặt khung giờ phù hợp trực tuyến.</p>
+                <a href="#" class="btn btn-primary btn-sm">Đặt lịch ngay</a>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    {% if current_user.user_role.name == 'LE_TAN' %}
+    <div class="col-md-4">
+        <div class="card h-100 shadow-sm">
+            <div class="card-body">
+                <h5 class="card-title fw-bold">Quản lý đặt lịch</h5>
+                <p class="card-text text-muted">Ghi nhận lịch đặt, gán kỹ thuật viên và xác nhận cho khách.</p>
+                <a href="#" class="btn btn-success btn-sm">Danh sách đặt lịch</a>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    {% if current_user.user_role.name == 'KTV' %}
+    <div class="col-md-4">
+        <div class="card h-100 shadow-sm">
+            <div class="card-body">
+                <h5 class="card-title fw-bold">Phiếu dịch vụ</h5>
+                <p class="card-text text-muted">Ghi nhận thông tin thực hiện liệu trình và phản hồi khách hàng.</p>
+                <a href="#" class="btn btn-info btn-sm text-white">Lập phiếu dịch vụ</a>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    {% if current_user.user_role.name == 'THU_NGAN' %}
+    <div class="col-md-4">
+        <div class="card h-100 shadow-sm">
+            <div class="card-body">
+                <h5 class="card-title fw-bold">Thanh toán & Hóa đơn</h5>
+                <p class="card-text text-muted">Xuất hóa đơn dịch vụ, áp dụng giảm giá và tính thuế VAT.</p>
+                <a href="#" class="btn btn-warning btn-sm">Lập hóa đơn</a>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    {% if current_user.user_role.name == 'ADMIN' %}
+    <div class="col-md-4">
+        <div class="card h-100 shadow-sm">
+            <div class="card-body">
+                <h5 class="card-title fw-bold">Quản trị hệ thống</h5>
+                <p class="card-text text-muted">Cập nhật giá dịch vụ, thay đổi quy định và xem báo cáo doanh thu.</p>
+                <a href="/admin" class="btn btn-dark btn-sm">Vào trang Admin</a>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
