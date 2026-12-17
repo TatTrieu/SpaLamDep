@@ -27,7 +27,7 @@ def register_view():
         if password == confirm:
             try:
                 dao.add_user(name=name, username=username, password=password, phone=phone)
-                # Đăng ký xong chuyển thẳng sang trang đăng nhập kèm thông báo
+                # Đăng ký xong chuyển thẳng sang trang đăng nhập kèm thông báo.
                 return redirect(url_for("login_view", msg="Đăng ký thành công! Vui lòng đăng nhập."))
             except Exception as ex:
                 err_msg = str(ex)
