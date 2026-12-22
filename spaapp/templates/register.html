@@ -2,45 +2,116 @@
 <html lang="vi">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Đăng ký - Quản lý Spa</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <style>
-        body {
-            background: url("{{ url_for('static', filename='images/bglogin.png') }}") center/cover no-repeat fixed;
-        }
-        .auth-card {
-            background: rgba(255, 255, 255, 0.92);
-            max-width: 400px;
-        }
-        .text-spa { color: #5c1916; }
-        .btn-spa { background-color: #5c1916; color: #fff; }
-        .btn-spa:hover { background-color: #45110f; color: #fff; }
+        body { background: #FFFDF7 url("{{ url_for('static', filename='images/bglogin.png') }}") center/cover no-repeat fixed; }
+        .auth-card { background: rgba(255, 253, 247, 0.95); max-width: 420px; border: 1px solid #F3D5D8; }
+        .text-spa { color: #7F1D1D; }
+        .btn-spa { background-color: #7F1D1D; color: #fff; }
+        .btn-spa:hover { background-color: #631616; color: #fff; }
     </style>
 </head>
-<body class="d-flex justify-content-center align-items-center vh-100">
+<body class="d-flex justify-content-center align-items-center min-vh-100 p-3">
 
-<div class="card auth-card w-100 p-4 shadow rounded-4 border-0 text-center">
-    <div class="text-spa fs-4 mb-1"><i class="fa-solid fa-leaf"></i></div>
-    <small class="text-muted">Quản lý Spa</small>
-    <h2 class="text-spa fw-bold my-1">Đăng ký</h2>
-    <p class="text-muted small mb-3">Tạo tài khoản khách hàng để đặt lịch trực tuyến</p>
+<div class="card auth-card w-100 p-4 shadow rounded-4">
+    <div class="text-center">
+        <div class="text-spa fs-4 mb-1"><i class="fa-solid fa-leaf"></i></div>
+        <h2 class="text-spa fw-bold my-1">Đăng ký</h2>
+        <p class="text-muted small mb-3">Tạo tài khoản khách hàng</p>
+    </div>
 
-    {% if err_msg %}<div class="alert alert-danger py-2 small">{{ err_msg }}</div>{% endif %}
+    <form id="registerForm" method="post" action="{{ url_for('register_view') }}" novalidate>
+        <div class="mb-2">
+            <label for="ho_ten" class="form-label small fw-semibold">Họ tên <span class="text-danger">*</span></label>
+            <input type="text" id="ho_ten" name="ho_ten" value="{{ data.get('ho_ten', '') }}"
+                   class="form-control {% if errors.get('ho_ten') %}is-invalid{% endif %}"
+                   placeholder="Nguyễn Thị Hoa">
+            <div class="invalid-feedback" id="err_ho_ten">{{ errors.get('ho_ten', '') }}</div>
+        </div>
 
-    <form method="post" action="{{ url_for('register_view') }}">
-        <input type="text" class="form-control mb-2" name="name" placeholder="Họ tên" required>
-        <input type="text" class="form-control mb-2" name="phone" placeholder="Số điện thoại" required>
-        <input type="text" class="form-control mb-2" name="username" placeholder="Tên đăng nhập" required>
-        <input type="password" class="form-control mb-2" name="password" placeholder="Mật khẩu" required>
-        <input type="password" class="form-control mb-3" name="confirm" placeholder="Nhập lại mật khẩu" required>
-        <button type="submit" class="btn btn-spa w-100">Đăng ký</button>
+        <div class="mb-2">
+            <label for="so_dien_thoai" class="form-label small fw-semibold">Số điện thoại <span class="text-danger">*</span></label>
+            <input type="text" id="so_dien_thoai" name="so_dien_thoai" value="{{ data.get('so_dien_thoai', '') }}"
+                   class="form-control {% if errors.get('so_dien_thoai') %}is-invalid{% endif %}"
+                   placeholder="09xxxxxxxx">
+            <div class="invalid-feedback" id="err_so_dien_thoai">{{ errors.get('so_dien_thoai', '') }}</div>
+        </div>
+
+        <div class="mb-2">
+            <label for="tai_khoan" class="form-label small fw-semibold">Tên đăng nhập <span class="text-danger">*</span></label>
+            <input type="text" id="tai_khoan" name="tai_khoan" value="{{ data.get('tai_khoan', '') }}"
+                   class="form-control {% if errors.get('tai_khoan') %}is-invalid{% endif %}"
+                   placeholder="4 - 20 ký tự, không khoảng trắng">
+            <div class="invalid-feedback" id="err_tai_khoan">{{ errors.get('tai_khoan', '') }}</div>
+        </div>
+
+        <div class="mb-2">
+            <label for="mat_khau" class="form-label small fw-semibold">Mật khẩu <span class="text-danger">*</span></label>
+            <input type="password" id="mat_khau" name="mat_khau"
+                   class="form-control {% if errors.get('mat_khau') %}is-invalid{% endif %}"
+                   placeholder="Tối thiểu 8 ký tự">
+            <div class="invalid-feedback" id="err_mat_khau">{{ errors.get('mat_khau', '') }}</div>
+        </div>
+
+        <div class="mb-3">
+            <label for="nhap_lai" class="form-label small fw-semibold">Nhập lại mật khẩu <span class="text-danger">*</span></label>
+            <input type="password" id="nhap_lai" name="nhap_lai"
+                   class="form-control {% if errors.get('nhap_lai') %}is-invalid{% endif %}"
+                   placeholder="Nhập lại mật khẩu">
+            <div class="invalid-feedback" id="err_nhap_lai">{{ errors.get('nhap_lai', '') }}</div>
+        </div>
+
+        <button type="submit" class="btn btn-spa w-100 fw-semibold">Đăng ký</button>
     </form>
 
-    <div class="small mt-3 text-muted">
+    <div class="small mt-3 text-center text-muted">
         Đã có tài khoản? <a href="{{ url_for('login_view') }}" class="text-spa fw-bold">Đăng nhập</a>
     </div>
 </div>
 
+<script>
+    function showErr(id, msg) {
+        const el = document.getElementById(id);
+        document.getElementById("err_" + id).textContent = msg;
+        el.classList.toggle("is-invalid", msg !== "");
+        return msg === "";
+    }
+
+    function checkTen() {
+        return showErr("ho_ten", document.getElementById("ho_ten").value.trim() ? "" : "Vui lòng nhập họ tên.");
+    }
+    function checkSDT() {
+        const v = document.getElementById("so_dien_thoai").value.trim();
+        return showErr("so_dien_thoai", /^0\d{9}$/.test(v) ? "" : "Số điện thoại gồm 10 số và bắt đầu bằng 0.");
+    }
+    function checkTK() {
+        const v = document.getElementById("tai_khoan").value.trim();
+        const ok = v.length >= 4 && v.length <= 20 && !/\s/.test(v);
+        return showErr("tai_khoan", ok ? "" : "Tên đăng nhập phải từ 4 đến 20 ký tự và không chứa khoảng trắng.");
+    }
+    function checkMK() {
+        const v = document.getElementById("mat_khau").value;
+        return showErr("mat_khau", v.length >= 8 ? "" : "Mật khẩu phải có ít nhất 8 ký tự.");
+    }
+    function checkNL() {
+        const mk = document.getElementById("mat_khau").value;
+        const nl = document.getElementById("nhap_lai").value;
+        return showErr("nhap_lai", (nl && nl === mk) ? "" : "Mật khẩu nhập lại không khớp.");
+    }
+
+    document.getElementById("ho_ten").addEventListener("blur", checkTen);
+    document.getElementById("so_dien_thoai").addEventListener("blur", checkSDT);
+    document.getElementById("tai_khoan").addEventListener("blur", checkTK);
+    document.getElementById("mat_khau").addEventListener("blur", checkMK);
+    document.getElementById("nhap_lai").addEventListener("blur", checkNL);
+
+    document.getElementById("registerForm").addEventListener("submit", function (e) {
+        const ok = [checkTen(), checkSDT(), checkTK(), checkMK(), checkNL()];
+        if (ok.includes(false)) e.preventDefault();
+    });
+</script>
 </body>
 </html>

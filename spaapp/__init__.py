@@ -10,3 +10,4 @@ app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
 db = SQLAlchemy(app)
 login = LoginManager(app)
 login.login_view = "login_view"
+login.login_message = "Vui lòng đăng nhập để tiếp tục."
