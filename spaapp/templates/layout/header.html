@@ -18,10 +18,17 @@
 
     {% if current_user.is_authenticated %}
     <div class="d-flex align-items-center gap-3">
-        <div class="text-end">
-            <div class="fw-semibold small">{{ current_user.ho_ten }}</div>
-            <span class="badge bg-blush">{{ ten_vai_tro[current_user.vai_tro.name] }}</span>
-        </div>
+        <a href="{{ url_for('ho_so_view') }}"
+           class="d-flex align-items-center gap-2 text-decoration-none text-dark"
+           title="Xem hồ sơ cá nhân">
+            <div class="text-end">
+                <div class="fw-semibold small">{{ current_user.ho_ten }}</div>
+                <span class="badge bg-blush">{{ ten_vai_tro[current_user.vai_tro.name] }}</span>
+            </div>
+            <img src="{{ current_user.avatar or 'https://cdn-icons-png.flaticon.com/512/149/149071.png' }}"
+                 alt="Avatar" class="avatar-sm">
+        </a>
+
         <a href="{{ url_for('logout_view') }}" class="btn btn-outline-danger btn-sm" title="Đăng xuất">
             <i class="fa-solid fa-right-from-bracket"></i>
         </a>

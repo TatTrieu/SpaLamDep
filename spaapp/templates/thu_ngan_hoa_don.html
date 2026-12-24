@@ -1,0 +1,93 @@
+{% extends 'layout/base.html' %}
+
+{% block content %}
+{% if msg %}
+<div class="alert alert-success">{{ msg }}</div>
+{% endif %}
+{% if err_msg %}
+<div class="alert alert-danger">{{ err_msg }}</div>
+{% endif %}
+
+<form method="get" action="{{ url_for('thu_ngan_hoa_don') }}" class="row g-2 mb-3">
+    <div class="col-md-4">
+        <select name="trang_thai" class="form-select">
+            <option value="">-- Tất cả trạng thái --</option>
+            {% if trang_thai == 'CHUA_THANH_TOAN' %}
+                <option value="CHUA_THANH_TOAN" selected>Chưa thanh toán</option>
+            {% else %}
+                <option value="CHUA_THANH_TOAN">Chưa thanh toán</option>
+            {% endif %}
+
+            {% if trang_thai == 'DA_THANH_TOAN' %}
+                <option value="DA_THANH_TOAN" selected>Đã thanh toán</option>
+            {% else %}
+                <option value="DA_THANH_TOAN">Đã thanh toán</option>
+            {% endif %}
+        </select>
+    </div>
+    <div class="col-md-5">
+        <input type="text" name="kw" value="{{ kw }}" class="form-control"
+               placeholder="Tìm theo tên hoặc SĐT khách...">
+    </div>
+    <div class="col-md-3">
+        <button type="submit" class="btn btn-spa">Lọc</button>
+        <a href="{{ url_for('thu_ngan_hoa_don') }}" class="btn btn-secondary">Xóa lọc</a>
+    </div>
+</form>
+
+<div class="card">
+    <div class="card-body">
+        <div class="d-flex justify-content-between mb-3">
+            <h5 class="text-spa">Danh sách hóa đơn</h5>
+            <a href="{{ url_for('thu_ngan_lap_hoa_don') }}" class="btn btn-spa btn-sm">+ Lập hóa đơn</a>
+        </div>
+
+        <table class="table table-bordered">
+            <thead>
+                <tr>
+                    <th>HĐ #</th>
+                    <th>Ngày lập</th>
+                    <th>Khách hàng</th>
+                    <th>Tổng tiền</th>
+                    <th>Trạng thái</th>
+                    <th>Phương thức</th>
+                    <th>Thao tác</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for hd in ds_hoa_don %}
+                <tr>
+                    <td>#{{ hd.id }}</td>
+                    <td>{{ hd.ngay_lap.strftime('%d/%m/%Y %H:%M') }}</td>
+                    <td>{{ hd.khach_hang.ho_ten }} ({{ hd.khach_hang.so_dien_thoai }})</td>
+                    <td><b>{{ "{:,.0f}".format(hd.tong_tien) }}đ</b></td>
+                    <td>
+                        {% if hd.trang_thai.name == 'DA_THANH_TOAN' %}
+                            <span class="badge bg-success">Đã thanh toán</span>
+                        {% else %}
+                            <span class="badge bg-warning text-dark">Chưa thanh toán</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if hd.phuong_thuc %}
+                            {% if hd.phuong_thuc.name == 'TIEN_MAT' %}Tiền mặt{% else %}Chuyển khoản{% endif %}
+                        {% else %}
+                            -
+                        {% endif %}
+                    </td>
+                    <td>
+                        <a href="{{ url_for('thu_ngan_chi_tiet_hoa_don', hd_id=hd.id) }}" class="btn btn-spa btn-sm">
+                            {% if hd.trang_thai.name == 'DA_THANH_TOAN' %}Xem{% else %}Thanh toán{% endif %}
+                        </a>
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="7" class="text-center">Chưa có hóa đơn nào.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

@@ -1,102 +1,75 @@
 {% extends 'layout/base.html' %}
 
 {% block content %}
-{% if msg %}<div class="alert alert-success py-2 small">{{ msg }}</div>{% endif %}
-{% if err_msg %}<div class="alert alert-danger py-2 small">{{ err_msg }}</div>{% endif %}
+{% if msg %}
+<div class="alert alert-success">{{ msg }}</div>
+{% endif %}
+{% if err_msg %}
+<div class="alert alert-danger">{{ err_msg }}</div>
+{% endif %}
 
-<!-- Thông tin lịch hẹn -->
-<div class="card border-0 shadow-sm rounded-4 mb-4">
-    <div class="card-body p-4">
-        <div class="d-flex justify-content-between align-items-center mb-3">
-            <h5 class="fw-bold text-spa mb-0">Thông tin lịch hẹn #{{ lich.id }}</h5>
-            <a href="{{ url_for('ktv_lich_lam_viec') }}" class="btn btn-outline-secondary btn-sm">Quay lại</a>
+<div class="card mb-3">
+    <div class="card-body">
+        <div class="d-flex justify-content-between mb-2">
+            <h5 class="text-spa">Lịch hẹn #{{ lich.id }}</h5>
+            <a href="{{ url_for('ktv_lich_lam_viec') }}" class="btn btn-secondary btn-sm">Quay lại</a>
         </div>
-        <div class="row small">
-            <div class="col-md-4 mb-2">
-                <span class="text-muted">Khách hàng:</span>
-                <strong>{{ lich.khach_hang.ho_ten }}</strong> ({{ lich.khach_hang.so_dien_thoai }})
-            </div>
-            <div class="col-md-4 mb-2">
-                <span class="text-muted">Thời gian hẹn:</span>
-                <strong>{{ lich.thoi_gian.strftime('%d/%m/%Y %H:%M') }}</strong>
-            </div>
-            <div class="col-md-4 mb-2">
-                <span class="text-muted">Dịch vụ:</span>
-                <strong>{{ lich.dich_vu.ten_dich_vu }}</strong> ({{ "{:,.0f}".format(lich.dich_vu.gia) }}đ)
-            </div>
-        </div>
+        <p class="mb-1">Khách hàng: <b>{{ lich.khach_hang.ho_ten }}</b> ({{ lich.khach_hang.so_dien_thoai }})</p>
+        <p class="mb-0">
+            Thời gian: <b>{{ lich.thoi_gian.strftime('%d/%m/%Y %H:%M') }}</b> |
+            Dịch vụ: <b>{{ lich.dich_vu.ten_dich_vu }}</b> ({{ "{:,.0f}".format(lich.dich_vu.gia) }}đ)
+        </p>
     </div>
 </div>
 
 {% if phieu %}
-<!-- Chế độ xem phiếu đã lập -->
-<div class="card border-0 shadow-sm rounded-4 col-lg-8">
-    <div class="card-body p-4">
-        <div class="d-flex justify-content-between align-items-center mb-3">
-            <h5 class="fw-bold text-spa mb-0">Phiếu dịch vụ #{{ phieu.id }}</h5>
-            <span class="badge bg-success">Đã hoàn thành</span>
-        </div>
-
-        <table class="table table-bordered small mb-0">
-            <tbody>
-                <tr>
-                    <th class="table-light w-25">Dịch vụ</th>
-                    <td>{{ lich.dich_vu.ten_dich_vu }}</td>
-                </tr>
-                <tr>
-                    <th class="table-light">Thời lượng thực hiện</th>
-                    <td>{{ phieu.thoi_luong }} phút</td>
-                </tr>
-                <tr>
-                    <th class="table-light">Giá chốt trên phiếu</th>
-                    <td class="fw-bold text-spa">{{ "{:,.0f}".format(phieu.gia) }}đ</td>
-                </tr>
-                <tr>
-                    <th class="table-light">Ghi chú KTV</th>
-                    <td>{{ phieu.ghi_chu or 'Không có' }}</td>
-                </tr>
-                <tr>
-                    <th class="table-light">Phản hồi khách hàng</th>
-                    <td>{{ phieu.phan_hoi or 'Không có' }}</td>
-                </tr>
-            </tbody>
+<div class="card">
+    <div class="card-body">
+        <h5 class="text-spa">Phiếu dịch vụ #{{ phieu.id }}</h5>
+        <table class="table table-bordered">
+            <tr>
+                <th>Dịch vụ</th>
+                <td>{{ lich.dich_vu.ten_dich_vu }}</td>
+            </tr>
+            <tr>
+                <th>Thời lượng thực hiện</th>
+                <td>{{ phieu.thoi_luong }} phút</td>
+            </tr>
+            <tr>
+                <th>Giá chốt</th>
+                <td><b>{{ "{:,.0f}".format(phieu.gia) }}đ</b></td>
+            </tr>
+            <tr>
+                <th>Ghi chú KTV</th>
+                <td>{{ phieu.ghi_chu or 'Không có' }}</td>
+            </tr>
+            <tr>
+                <th>Phản hồi khách hàng</th>
+                <td>{{ phieu.phan_hoi or 'Không có' }}</td>
+            </tr>
         </table>
     </div>
 </div>
-
 {% else %}
-<!-- Chế độ lập phiếu mới -->
-<div class="card border-0 shadow-sm rounded-4 col-lg-8">
-    <div class="card-body p-4">
-        <h5 class="fw-bold text-spa mb-1">Lập phiếu dịch vụ</h5>
-        <p class="text-muted small mb-3">
-            Giá dịch vụ <strong>{{ "{:,.0f}".format(lich.dich_vu.gia) }}đ</strong> sẽ được chốt tự động khi lưu phiếu.
-        </p>
-
+<div class="card">
+    <div class="card-body">
+        <h5 class="text-spa">Lập phiếu dịch vụ</h5>
         <form method="post" action="{{ url_for('ktv_phieu_dich_vu', lich_id=lich.id) }}">
             <div class="mb-3">
-                <label for="thoi_luong" class="form-label small fw-semibold">
-                    Thời lượng thực hiện (phút) <span class="text-danger">*</span>
-                </label>
-                <input type="number" id="thoi_luong" name="thoi_luong" value="{{ thoi_luong }}"
-                       min="1" class="form-control" required>
+                <label class="form-label">Thời lượng thực hiện (phút)</label>
+                <input type="number" name="thoi_luong" value="{{ thoi_luong }}" min="1" class="form-control" required>
             </div>
-
             <div class="mb-3">
-                <label for="ghi_chu" class="form-label small fw-semibold">Ghi chú của KTV</label>
-                <textarea id="ghi_chu" name="ghi_chu" rows="3" class="form-control"
-                          placeholder="Tình trạng da, sản phẩm sử dụng, lưu ý...">{{ ghi_chu }}</textarea>
+                <label class="form-label">Ghi chú KTV</label>
+                <textarea name="ghi_chu" rows="3" class="form-control">{{ ghi_chu }}</textarea>
             </div>
-
             <div class="mb-3">
-                <label for="phan_hoi" class="form-label small fw-semibold">Phản hồi của khách hàng</label>
-                <textarea id="phan_hoi" name="phan_hoi" rows="2" class="form-control"
-                          placeholder="Cảm nhận, mức độ hài lòng của khách...">{{ phan_hoi }}</textarea>
+                <label class="form-label">Phản hồi khách hàng</label>
+                <textarea name="phan_hoi" rows="2" class="form-control">{{ phan_hoi }}</textarea>
             </div>
-
-            <button type="submit" class="btn btn-spa px-4 fw-semibold"
-                    onclick="return confirm('Xác nhận lập phiếu dịch vụ? Sau khi lập sẽ không thể đổi KTV.')">
-                Lưu phiếu dịch vụ
+            <button type="submit" class="btn btn-spa"
+                    onclick="return confirm('Xác nhận lập phiếu dịch vụ?')">
+                Lưu phiếu
             </button>
         </form>
     </div>

@@ -1,8 +1,10 @@
 import hashlib
 import re
+import cloudinary.uploader
 from datetime import datetime, time, timedelta
 from spaapp import db
-from spaapp.models import NguoiDung, KhachHang, KyThuatVien, DichVu, DatLich, ThongBao, QuyDinh, TrangThaiLich, PhieuDichVu
+from spaapp.models import (NguoiDung, KhachHang, KyThuatVien, DichVu, DatLich, ThongBao, QuyDinh, TrangThaiLich
+, PhieuDichVu, ChinhSachGiamGia, HoaDon, ChiTietHoaDon, TrangThaiTT, PhuongThuc, VaiTro)
 
 
 def hash_md5(password):
@@ -22,61 +24,90 @@ def auth_user(tai_khoan, mat_khau):
     return None
 
 
-def register_customer(ho_ten, so_dien_thoai, tai_khoan, mat_khau, nhap_lai):
+def register_customer(ho_ten, sdt, tai_khoan, mat_khau, nhap_lai, avatar=None):
     errors = {}
-    ho_ten = (ho_ten or "").strip()
-    so_dien_thoai = (so_dien_thoai or "").strip()
-    tai_khoan = (tai_khoan or "").strip()
-    mat_khau = mat_khau or ""
-    nhap_lai = nhap_lai or ""
+    ho_ten = ho_ten.strip()
+    sdt = sdt.strip()
+    tai_khoan = tai_khoan.strip()
 
-    # 1. Kiểm tra dữ liệu nhập
     if not ho_ten:
-        errors["ho_ten"] = "Vui lòng nhập họ tên."
-    if not re.fullmatch(r"0\d{9}", so_dien_thoai):
-        errors["so_dien_thoai"] = "Số điện thoại gồm 10 số và bắt đầu bằng 0."
-    if len(tai_khoan) < 4 or len(tai_khoan) > 20 or " " in tai_khoan:
-        errors["tai_khoan"] = "Tên đăng nhập phải từ 4 đến 20 ký tự và không chứa khoảng trắng."
-    if len(mat_khau) < 8:
-        errors["mat_khau"] = "Mật khẩu phải có ít nhất 8 ký tự."
-    if mat_khau != nhap_lai:
+        errors["ho_ten"] = "Vui lòng nhập họ và tên."
+
+    if not sdt:
+        errors["so_dien_thoai"] = "Vui lòng nhập số điện thoại."
+    elif not sdt.isdigit() or len(sdt) < 10 or len(sdt) > 11:
+        errors["so_dien_thoai"] = "Số điện thoại phải gồm 10 hoặc 11 chữ số."
+
+    if not tai_khoan:
+        errors["tai_khoan"] = "Vui lòng nhập tên đăng nhập."
+    elif NguoiDung.query.filter_by(tai_khoan=tai_khoan).first():
+        errors["tai_khoan"] = "Tên đăng nhập đã tồn tại."
+
+    if not mat_khau:
+        errors["mat_khau"] = "Vui lòng nhập mật khẩu."
+    elif len(mat_khau) < 6:
+        errors["mat_khau"] = "Mật khẩu phải có ít nhất 6 ký tự."
+
+    if not nhap_lai:
+        errors["nhap_lai"] = "Vui lòng nhập lại mật khẩu."
+    elif mat_khau != nhap_lai:
         errors["nhap_lai"] = "Mật khẩu nhập lại không khớp."
+
+    # Kiểm tra SĐT đã có hồ sơ khách hàng chưa (ràng buộc C18)
+    khach_cu = None
+    if sdt and "so_dien_thoai" not in errors:
+        khach_cu = KhachHang.query.filter_by(so_dien_thoai=sdt).first()
+        if khach_cu and khach_cu.tai_khoan:
+            errors["so_dien_thoai"] = "Số điện thoại này đã được đăng ký tài khoản."
 
     if errors:
         return None, errors, False
 
-    # 2. Kiểm tra trùng tên đăng nhập
-    if NguoiDung.query.filter_by(tai_khoan=tai_khoan).first():
-        errors["tai_khoan"] = "Tên đăng nhập đã tồn tại."
-        return None, errors, False
+    mk_md5 = hashlib.md5(mat_khau.encode("utf-8")).hexdigest()
 
-    pw = hash_md5(mat_khau)
+    # Chỉ upload ảnh lên Cloudinary khi thông tin hợp lệ
+    avatar_url = None
+    if avatar and avatar.filename:
+        res = cloudinary.uploader.upload(avatar)
+        avatar_url = res["secure_url"]
 
-    # 3. Liên kết nếu trùng SĐT khách vãng lai chưa có tài khoản (C18)
-    kh_cu = KhachHang.query.filter_by(so_dien_thoai=so_dien_thoai).first()
-    if kh_cu:
-        if kh_cu.tai_khoan is not None:
-            errors["so_dien_thoai"] = "Số điện thoại này đã được đăng ký."
-            return None, errors, False
-        kh_cu.ho_ten = ho_ten
-        kh_cu.tai_khoan = tai_khoan
-        kh_cu.mat_khau = pw
+    # Liên kết hồ sơ khách vãng lai cũ nếu trùng SĐT (C18)
+    if khach_cu:
+        khach_cu.ho_ten = ho_ten
+        khach_cu.tai_khoan = tai_khoan
+        khach_cu.mat_khau = mk_md5
+        if avatar_url:
+            khach_cu.avatar = avatar_url
         db.session.commit()
-        return kh_cu, {}, True
+        return khach_cu, {}, True
 
-    # 4. Tạo khách hàng mới
-    kh = KhachHang(ho_ten=ho_ten, so_dien_thoai=so_dien_thoai, tai_khoan=tai_khoan, mat_khau=pw)
-    db.session.add(kh)
+    # Tạo khách hàng mới
+    khach_moi = KhachHang(
+        ho_ten=ho_ten,
+        so_dien_thoai=sdt,
+        tai_khoan=tai_khoan,
+        mat_khau=mk_md5
+    )
+    if avatar_url:
+        khach_moi.avatar = avatar_url
+
+    db.session.add(khach_moi)
     db.session.commit()
-    return kh, {}, False
+    return khach_moi, {}, False
 
 # --- CHẶNG 3: ĐẶT LỊCH & PHÂN CÔNG ---
 def get_quy_dinh():
     return QuyDinh.query.first()
 
 
-def load_dich_vu():
-    return DichVu.query.all()
+def load_dich_vu(kw=None):
+    query = DichVu.query
+    if kw:
+        kw = kw.strip()
+        query = query.filter(
+            DichVu.ten_dich_vu.contains(kw) | DichVu.ma_dich_vu.contains(kw)
+        )
+    return query.order_by(DichVu.id.asc()).all()
 
 
 def load_ktv():
@@ -424,3 +455,183 @@ def lap_phieu_dich_vu(lich_id, ktv_id, thoi_luong_str, ghi_chu="", phan_hoi=""):
     )
     db.session.commit()
     return None
+
+# --- CHẶNG 5: THU NGÂN - LẬP HÓA ĐƠN & THANH TOÁN ---
+def load_giam_gia():
+    return ChinhSachGiamGia.query.all()
+
+
+def load_phieu_chua_lap_hd(kw=None):
+    # Lấy các phiếu dịch vụ chưa xuất hiện trong bảng chi_tiet_hoa_don (C9)
+    query = PhieuDichVu.query.outerjoin(ChiTietHoaDon).filter(
+        ChiTietHoaDon.id == None
+    ).join(DatLich).join(KhachHang)
+
+    if kw:
+        kw = kw.strip()
+        query = query.filter(
+            KhachHang.ho_ten.contains(kw) | KhachHang.so_dien_thoai.contains(kw)
+        )
+
+    return query.order_by(DatLich.thoi_gian.desc()).all()
+
+
+def lap_hoa_don(thu_ngan_id, ds_phieu_id, giam_gia_id=None):
+    if not ds_phieu_id:
+        return None, "Vui lòng chọn ít nhất 1 phiếu dịch vụ."
+
+    ds_phieu = []
+    for pid in ds_phieu_id:
+        p = PhieuDichVu.query.get(int(pid))
+        if not p:
+            return None, "Có phiếu dịch vụ không tồn tại."
+        if p.chi_tiet_hoa_don:
+            return None, f"Phiếu #{p.id} đã được lập hóa đơn trước đó."
+        ds_phieu.append(p)
+
+    # Tất cả phiếu trong 1 hóa đơn phải thuộc cùng 1 khách hàng
+    khach_hang_id = ds_phieu[0].dat_lich.khach_hang_id
+    for p in ds_phieu:
+        if p.dat_lich.khach_hang_id != khach_hang_id:
+            return None, "Các phiếu dịch vụ trong cùng một hóa đơn phải của cùng một khách hàng."
+
+    qd = get_quy_dinh()
+    cs_giam = None
+    phan_tram_giam = 0.0
+    if giam_gia_id:
+        cs_giam = ChinhSachGiamGia.query.get(int(giam_gia_id))
+        if not cs_giam:
+            return None, "Chính sách giảm giá không tồn tại."
+        if cs_giam.phan_tram > qd.giam_gia_toi_da:
+            return None, f"Mức giảm giá vượt quá giới hạn cho phép ({qd.giam_gia_toi_da}%)."
+        phan_tram_giam = cs_giam.phan_tram
+
+    hd = HoaDon(
+        khach_hang_id=khach_hang_id,
+        thu_ngan_id=thu_ngan_id,
+        trang_thai=TrangThaiTT.CHUA_THANH_TOAN
+    )
+    db.session.add(hd)
+    db.session.flush()
+
+    tong_tien = 0.0
+    for p in ds_phieu:
+        tien_giam = p.gia * phan_tram_giam / 100
+        sau_giam = p.gia - tien_giam
+        tien_vat = sau_giam * qd.muc_vat / 100
+        thanh_tien = sau_giam + tien_vat
+
+        ct = ChiTietHoaDon(
+            hoa_don_id=hd.id,
+            phieu_dich_vu_id=p.id,
+            chinh_sach_giam_gia_id=cs_giam.id if cs_giam else None,
+            giam_gia=tien_giam,
+            vat=tien_vat
+        )
+        db.session.add(ct)
+        tong_tien += thanh_tien
+
+    # Lưu chốt tổng tiền hóa đơn (C10)
+    hd.tong_tien = tong_tien
+    db.session.commit()
+    return hd, None
+
+
+def load_hoa_don(trang_thai=None, kw=None):
+    query = HoaDon.query.join(KhachHang)
+
+    if trang_thai == "CHUA_THANH_TOAN":
+        query = query.filter(HoaDon.trang_thai == TrangThaiTT.CHUA_THANH_TOAN)
+    elif trang_thai == "DA_THANH_TOAN":
+        query = query.filter(HoaDon.trang_thai == TrangThaiTT.DA_THANH_TOAN)
+
+    if kw:
+        kw = kw.strip()
+        query = query.filter(
+            KhachHang.ho_ten.contains(kw) | KhachHang.so_dien_thoai.contains(kw)
+        )
+
+    return query.order_by(HoaDon.ngay_lap.desc()).all()
+
+
+def get_hoa_don_by_id(hd_id):
+    return HoaDon.query.get(hd_id)
+
+
+def xac_nhan_thanh_toan(hd_id, phuong_thuc):
+    hd = HoaDon.query.get(hd_id)
+    if not hd:
+        return "Không tìm thấy hóa đơn."
+    if hd.trang_thai == TrangThaiTT.DA_THANH_TOAN:
+        return "Hóa đơn này đã được thanh toán rồi."
+
+    if phuong_thuc == "TIEN_MAT":
+        hd.phuong_thuc = PhuongThuc.TIEN_MAT
+    elif phuong_thuc == "CHUYEN_KHOAN":
+        hd.phuong_thuc = PhuongThuc.CHUYEN_KHOAN
+    else:
+        return "Vui lòng chọn phương thức thanh toán hợp lệ."
+
+    hd.trang_thai = TrangThaiTT.DA_THANH_TOAN
+    hd.ngay_thanh_toan = datetime.now()
+
+    # Gửi thông báo thanh toán thành công cho khách
+    for ct in hd.chi_tiet:
+        tao_thong_bao(
+            ct.phieu_dich_vu.dat_lich_id,
+            f"Hóa đơn #{hd.id} đã thanh toán thành công ({hd.tong_tien:,.0f}đ). Cảm ơn quý khách!"
+        )
+
+    db.session.commit()
+    return None
+
+def cap_nhat_ho_so(user_id, ho_ten, avatar=None, sdt=None):
+    user = NguoiDung.query.get(user_id)
+    if not user:
+        return "Không tìm thấy tài khoản."
+
+    ho_ten = ho_ten.strip()
+    if not ho_ten:
+        return "Họ tên không được để trống."
+
+    if user.vai_tro == VaiTro.KHACH_HANG and sdt is not None:
+        sdt = sdt.strip()
+        if not sdt.isdigit() or len(sdt) < 10 or len(sdt) > 11:
+            return "Số điện thoại phải gồm 10 hoặc 11 chữ số."
+
+        trung = KhachHang.query.filter(
+            KhachHang.so_dien_thoai == sdt,
+            KhachHang.id != user.id
+        ).first()
+        if trung:
+            return "Số điện thoại này đã thuộc về khách hàng khác."
+
+        user.so_dien_thoai = sdt
+
+    user.ho_ten = ho_ten
+    if avatar and avatar.filename:
+        res = cloudinary.uploader.upload(avatar)
+        user.avatar = res["secure_url"]
+
+    db.session.commit()
+    return None
+
+def doi_mat_khau(user_id, mat_khau_cu, mat_khau_moi, nhap_lai):
+    user = NguoiDung.query.get(user_id)
+    if not user:
+        return "Không tìm thấy tài khoản."
+
+    mk_cu_md5 = hashlib.md5(mat_khau_cu.encode("utf-8")).hexdigest()
+    if user.mat_khau != mk_cu_md5:
+        return "Mật khẩu hiện tại không đúng."
+
+    if len(mat_khau_moi) < 6:
+        return "Mật khẩu mới phải có ít nhất 6 ký tự."
+
+    if mat_khau_moi != nhap_lai:
+        return "Mật khẩu nhập lại không khớp."
+
+    user.mat_khau = hashlib.md5(mat_khau_moi.encode("utf-8")).hexdigest()
+    db.session.commit()
+    return None
+

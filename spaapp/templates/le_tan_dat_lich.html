@@ -1,111 +1,127 @@
 {% extends 'layout/base.html' %}
 
 {% block content %}
-{% if msg %}<div class="alert alert-success py-2 small">{{ msg }}</div>{% endif %}
-{% if err_msg %}<div class="alert alert-danger py-2 small">{{ err_msg }}</div>{% endif %}
+{% if msg %}
+<div class="alert alert-success">{{ msg }}</div>
+{% endif %}
+{% if err_msg %}
+<div class="alert alert-danger">{{ err_msg }}</div>
+{% endif %}
 
-<div class="card border-0 shadow-sm rounded-4 mb-3">
-    <div class="card-body p-3">
-        <form method="get" action="{{ url_for('le_tan_dat_lich') }}" class="row g-2 align-items-end">
-            <div class="col-md-3">
-                <label class="form-label small mb-1">Ngày hẹn</label>
-                <input type="date" name="ngay" value="{{ ngay }}" class="form-control form-control-sm">
-            </div>
-            <div class="col-md-3">
-                <label class="form-label small mb-1">Trạng thái</label>
-                <select name="trang_thai" class="form-select form-select-sm">
-                    <option value="">Tất cả</option>
-                    <option value="CHO_XAC_NHAN" {% if trang_thai == 'CHO_XAC_NHAN' %}selected{% endif %}>Chờ xác nhận</option>
-                    <option value="DA_XAC_NHAN" {% if trang_thai == 'DA_XAC_NHAN' %}selected{% endif %}>Đã xác nhận</option>
-                    <option value="HOAN_THANH" {% if trang_thai == 'HOAN_THANH' %}selected{% endif %}>Hoàn thành</option>
-                    <option value="DA_HUY" {% if trang_thai == 'DA_HUY' %}selected{% endif %}>Đã hủy</option>
-                </select>
-            </div>
-            <div class="col-md-3">
-                <label class="form-label small mb-1">Tên hoặc SĐT</label>
-                <input type="text" name="kw" value="{{ kw }}" class="form-control form-control-sm" placeholder="Tìm khách hàng...">
-            </div>
-            <div class="col-md-3 d-flex gap-2">
-                <button type="submit" class="btn btn-spa btn-sm flex-grow-1">Lọc</button>
-                <a href="{{ url_for('le_tan_dat_lich') }}" class="btn btn-outline-secondary btn-sm">Xóa lọc</a>
-            </div>
-        </form>
+<form method="get" action="{{ url_for('le_tan_dat_lich') }}" class="row g-2 mb-3">
+    <div class="col-md-3">
+        <input type="date" name="ngay" value="{{ ngay }}" class="form-control">
     </div>
-</div>
+    <div class="col-md-3">
+        <select name="trang_thai" class="form-select">
+            <option value="">-- Tất cả trạng thái --</option>
 
-<div class="card border-0 shadow-sm rounded-4">
-    <div class="card-body p-4">
-        <div class="d-flex justify-content-between align-items-center mb-3">
-            <h5 class="fw-bold text-spa mb-0">Danh sách đặt lịch</h5>
+            {% if trang_thai == 'CHO_XAC_NHAN' %}
+                <option value="CHO_XAC_NHAN" selected>Chờ xác nhận</option>
+            {% else %}
+                <option value="CHO_XAC_NHAN">Chờ xác nhận</option>
+            {% endif %}
+
+            {% if trang_thai == 'DA_XAC_NHAN' %}
+                <option value="DA_XAC_NHAN" selected>Đã xác nhận</option>
+            {% else %}
+                <option value="DA_XAC_NHAN">Đã xác nhận</option>
+            {% endif %}
+
+            {% if trang_thai == 'HOAN_THANH' %}
+                <option value="HOAN_THANH" selected>Hoàn thành</option>
+            {% else %}
+                <option value="HOAN_THANH">Hoàn thành</option>
+            {% endif %}
+
+            {% if trang_thai == 'DA_HUY' %}
+                <option value="DA_HUY" selected>Đã hủy</option>
+            {% else %}
+                <option value="DA_HUY">Đã hủy</option>
+            {% endif %}
+        </select>
+    </div>
+    <div class="col-md-3">
+        <input type="text" name="kw" value="{{ kw }}" class="form-control" placeholder="Tên hoặc SĐT khách...">
+    </div>
+    <div class="col-md-3">
+        <button type="submit" class="btn btn-spa">Lọc</button>
+        <a href="{{ url_for('le_tan_dat_lich') }}" class="btn btn-secondary">Xóa lọc</a>
+    </div>
+</form>
+
+<div class="card">
+    <div class="card-body">
+        <div class="d-flex justify-content-between mb-3">
+            <h5 class="text-spa">Danh sách đặt lịch</h5>
             <a href="{{ url_for('le_tan_tao_lich') }}" class="btn btn-spa btn-sm">+ Tạo lịch trực tiếp</a>
         </div>
 
-        <div class="table-responsive">
-            <table class="table table-hover align-middle small">
-                <thead class="table-light">
-                    <tr>
-                        <th>#</th>
-                        <th>Thời gian</th>
-                        <th>Khách hàng</th>
-                        <th>Dịch vụ</th>
-                        <th>Trạng thái</th>
-                        <th>Phân công KTV</th>
-                        <th></th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for l in ds_lich %}
-                    <tr>
-                        <td>{{ l.id }}</td>
-                        <td>{{ l.thoi_gian.strftime('%d/%m/%Y %H:%M') }} ({{ l.thoi_luong }}p)</td>
-                        <td>
-                            <div class="fw-semibold">{{ l.khach_hang.ho_ten }}</div>
-                            <span class="text-muted">{{ l.khach_hang.so_dien_thoai }}</span>
-                        </td>
-                        <td>{{ l.dich_vu.ten_dich_vu }}</td>
-                        <td>
-                            {% if l.trang_thai.name == 'CHO_XAC_NHAN' %}
-                                <span class="badge bg-warning text-dark">Chờ xác nhận</span>
-                            {% elif l.trang_thai.name == 'DA_XAC_NHAN' %}
-                                <span class="badge bg-info text-dark">Đã xác nhận</span>
-                            {% elif l.trang_thai.name == 'HOAN_THANH' %}
-                                <span class="badge bg-success">Hoàn thành</span>
-                            {% else %}
-                                <span class="badge bg-secondary">Đã hủy</span>
-                            {% endif %}
-                        </td>
-                        <td>
-                            {% if l.trang_thai.name in ['CHO_XAC_NHAN', 'DA_XAC_NHAN'] and not l.phieu_dich_vu %}
-                            <form method="post" action="{{ url_for('le_tan_phan_cong', lich_id=l.id) }}" class="d-flex gap-1">
-                                <select name="ky_thuat_vien_id" class="form-select form-select-sm" required>
-                                    <option value="">-- Chọn KTV --</option>
-                                    {% for k in ds_ktv %}
-                                    <option value="{{ k.id }}" {% if l.ky_thuat_vien_id == k.id %}selected{% endif %}>
-                                        {{ k.ho_ten }}
-                                    </option>
-                                    {% endfor %}
-                                </select>
-                                <button type="submit" class="btn btn-spa btn-sm">Lưu</button>
-                            </form>
-                            {% else %}
-                                {{ l.ky_thuat_vien.ho_ten if l.ky_thuat_vien else '-' }}
-                            {% endif %}
-                        </td>
-                        <td class="text-end">
-                            {% if l.trang_thai.name in ['CHO_XAC_NHAN', 'DA_XAC_NHAN'] and not l.phieu_dich_vu %}
-                            <form method="post" action="{{ url_for('le_tan_huy', lich_id=l.id) }}">
-                                <button type="submit" class="btn btn-outline-danger btn-sm"
-                                        onclick="return confirm('Hủy lịch #{{ l.id }}?')">Hủy</button>
-                            </form>
-                            {% endif %}
-                        </td>
-                    </tr>
-                    {% else %}
-                    <tr><td colspan="7" class="text-center text-muted">Không có lịch đặt nào.</td></tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
+        <table class="table table-bordered">
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>Thời gian</th>
+                    <th>Khách hàng</th>
+                    <th>Dịch vụ</th>
+                    <th>Trạng thái</th>
+                    <th>Phân công KTV</th>
+                    <th>Hủy</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for l in ds_lich %}
+                <tr>
+                    <td>{{ l.id }}</td>
+                    <td>{{ l.thoi_gian.strftime('%d/%m/%Y %H:%M') }} ({{ l.thoi_luong }}p)</td>
+                    <td>{{ l.khach_hang.ho_ten }} ({{ l.khach_hang.so_dien_thoai }})</td>
+                    <td>{{ l.dich_vu.ten_dich_vu }}</td>
+                    <td>
+                        {% if l.trang_thai.name == 'CHO_XAC_NHAN' %}
+                            <span class="badge bg-warning text-dark">Chờ xác nhận</span>
+                        {% elif l.trang_thai.name == 'DA_XAC_NHAN' %}
+                            <span class="badge bg-info text-dark">Đã xác nhận</span>
+                        {% elif l.trang_thai.name == 'HOAN_THANH' %}
+                            <span class="badge bg-success">Hoàn thành</span>
+                        {% else %}
+                            <span class="badge bg-secondary">Đã hủy</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if (l.trang_thai.name == 'CHO_XAC_NHAN' or l.trang_thai.name == 'DA_XAC_NHAN') and not l.phieu_dich_vu %}
+                        <form method="post" action="{{ url_for('le_tan_phan_cong', lich_id=l.id) }}" class="d-flex gap-1">
+                            <select name="ky_thuat_vien_id" class="form-select form-select-sm" required>
+                                <option value="">-- Chọn KTV --</option>
+                                {% for ktv in ds_ktv %}
+                                    {% if l.ky_thuat_vien_id == ktv.id %}
+                                        <option value="{{ ktv.id }}" selected>{{ ktv.ho_ten }}</option>
+                                    {% else %}
+                                        <option value="{{ ktv.id }}">{{ ktv.ho_ten }}</option>
+                                    {% endif %}
+                                {% endfor %}
+                            </select>
+                            <button type="submit" class="btn btn-spa btn-sm">Lưu</button>
+                        </form>
+                        {% else %}
+                            {% if l.ky_thuat_vien %}{{ l.ky_thuat_vien.ho_ten }}{% else %}-{% endif %}
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if l.trang_thai.name == 'CHO_XAC_NHAN' or l.trang_thai.name == 'DA_XAC_NHAN' %}
+                        <form method="post" action="{{ url_for('le_tan_huy', lich_id=l.id) }}">
+                            <button type="submit" class="btn btn-danger btn-sm"
+                                    onclick="return confirm('Xác nhận hủy lịch #{{ l.id }}?')">Hủy</button>
+                        </form>
+                        {% else %}
+                            -
+                        {% endif %}
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="7" class="text-center">Không có lịch đặt nào.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
     </div>
 </div>
 {% endblock %}

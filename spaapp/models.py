@@ -46,7 +46,8 @@ class NguoiDung(db.Model, UserMixin):
     tai_khoan = Column(String(50), unique=True, nullable=True)  # NULL cho khách vãng lai (C18, C19)
     mat_khau = Column(String(100), nullable=True)               # MD5 giống saleapp
     vai_tro = Column(Enum(VaiTro), nullable=False)
-
+    avatar = Column(String(500), nullable=True,
+                    default="https://cdn-icons-png.flaticon.com/512/149/149071.png")
     __mapper_args__ = {"polymorphic_on": vai_tro}
 
     def __str__(self):

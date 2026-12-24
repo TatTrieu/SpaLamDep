@@ -68,13 +68,21 @@ def register_view():
             "so_dien_thoai": request.form.get("so_dien_thoai", ""),
             "tai_khoan": request.form.get("tai_khoan", ""),
         }
-        user, errors, linked = dao.register_customer(
-            data["ho_ten"],
-            data["so_dien_thoai"],
-            data["tai_khoan"],
-            request.form.get("mat_khau", ""),
-            request.form.get("nhap_lai", ""),
-        )
+        avatar = request.files.get("avatar")
+
+        try:
+            user, errors, linked = dao.register_customer(
+                data["ho_ten"],
+                data["so_dien_thoai"],
+                data["tai_khoan"],
+                request.form.get("mat_khau", ""),
+                request.form.get("nhap_lai", ""),
+                avatar=avatar
+            )
+        except Exception as ex:
+            errors["chung"] = f"Tải ảnh đại diện thất bại: {str(ex)}"
+            user = None
+
         if user:
             msg = "Đăng ký thành công! Vui lòng đăng nhập."
             if linked:
@@ -90,6 +98,43 @@ def logout_view():
     logout_user()
     return redirect(url_for("login_view"))
 
+@app.route("/ho-so", methods=["GET", "POST"])
+@login_required
+def ho_so_view():
+    err_msg = request.args.get("err_msg")
+    msg = request.args.get("msg")
+
+    if request.method == "POST":
+        ho_ten = request.form.get("ho_ten", "")
+        sdt = request.form.get("so_dien_thoai")
+        avatar = request.files.get("avatar")
+
+        try:
+            err_msg = dao.cap_nhat_ho_so(current_user.id, ho_ten, avatar=avatar, sdt=sdt)
+        except Exception as ex:
+            err_msg = f"Tải ảnh lên thất bại: {str(ex)}"
+
+        if not err_msg:
+            return redirect(url_for("ho_so_view", msg="Cập nhật hồ sơ thành công!"))
+
+    return render_template(
+        "ho_so.html",
+        page_name="Hồ sơ cá nhân",
+        msg=msg,
+        err_msg=err_msg
+    )
+
+@app.route("/doi-mat-khau", methods=["POST"])
+@login_required
+def doi_mat_khau_view():
+    mk_cu = request.form.get("mat_khau_cu", "")
+    mk_moi = request.form.get("mat_khau_moi", "")
+    nhap_lai = request.form.get("nhap_lai", "")
+
+    err_msg = dao.doi_mat_khau(current_user.id, mk_cu, mk_moi, nhap_lai)
+    if err_msg:
+        return redirect(url_for("ho_so_view", err_msg=err_msg))
+    return redirect(url_for("ho_so_view", msg="Đổi mật khẩu thành công!"))
 
 # --- KHÁCH HÀNG: ĐẶT LỊCH & LỊCH SỬ ---
 @app.route("/khach-hang", methods=["GET", "POST"])
@@ -284,22 +329,6 @@ def ktv_phieu_dich_vu(lich_id):
         phan_hoi=phan_hoi
     )
 
-
-# --- CÁC TRANG KHUNG CHO CÁC VAI TRÒ CÒN LẠI ---
-@app.route("/thu-ngan/lap-hoa-don")
-@login_required
-@role_required(VaiTro.THU_NGAN)
-def thu_ngan_lap_hoa_don():
-    return render_template("index.html", page_name="Lập hóa đơn thanh toán")
-
-
-@app.route("/thu-ngan/hoa-don")
-@login_required
-@role_required(VaiTro.THU_NGAN)
-def thu_ngan_hoa_don():
-    return render_template("index.html", page_name="Hóa đơn đã lập")
-
-
 @app.route("/quan-tri/bao-cao")
 @login_required
 @role_required(VaiTro.QUAN_TRI_VIEN)
@@ -332,6 +361,74 @@ def quan_ly_dich_vu():
 def forbidden(e):
     return "<h3>403 - Không có quyền truy cập</h3><a href='/'>Quay về trang của bạn</a>", 403
 
+# --- THU NGÂN: LẬP HÓA ĐƠN & THANH TOÁN ---
+@app.route("/thu-ngan/lap-hoa-don", methods=["GET", "POST"])
+@login_required
+@role_required(VaiTro.THU_NGAN)
+def thu_ngan_lap_hoa_don():
+    err_msg = None
+    kw = request.args.get("kw", "")
+
+    if request.method == "POST":
+        ds_phieu_id = request.form.getlist("phieu_id")
+        giam_gia_id = request.form.get("giam_gia_id")
+
+        hd, err_msg = dao.lap_hoa_don(current_user.id, ds_phieu_id, giam_gia_id)
+        if not err_msg:
+            return redirect(url_for("thu_ngan_chi_tiet_hoa_don", hd_id=hd.id, msg="Lập hóa đơn thành công!"))
+
+    return render_template(
+        "thu_ngan_lap_hoa_don.html",
+        page_name="Lập hóa đơn thanh toán",
+        msg=request.args.get("msg"),
+        err_msg=err_msg,
+        kw=kw,
+        quy_dinh=dao.get_quy_dinh(),
+        ds_giam_gia=dao.load_giam_gia(),
+        ds_phieu=dao.load_phieu_chua_lap_hd(kw)
+    )
+
+
+@app.route("/thu-ngan/hoa-don")
+@login_required
+@role_required(VaiTro.THU_NGAN)
+def thu_ngan_hoa_don():
+    trang_thai = request.args.get("trang_thai", "")
+    kw = request.args.get("kw", "")
+
+    return render_template(
+        "thu_ngan_hoa_don.html",
+        page_name="Hóa đơn đã lập",
+        msg=request.args.get("msg"),
+        err_msg=request.args.get("err_msg"),
+        trang_thai=trang_thai,
+        kw=kw,
+        ds_hoa_don=dao.load_hoa_don(trang_thai, kw)
+    )
+
+
+@app.route("/thu-ngan/hoa-don/<int:hd_id>", methods=["GET", "POST"])
+@login_required
+@role_required(VaiTro.THU_NGAN)
+def thu_ngan_chi_tiet_hoa_don(hd_id):
+    hd = dao.get_hoa_don_by_id(hd_id)
+    if not hd:
+        return redirect(url_for("thu_ngan_hoa_don", err_msg="Không tìm thấy hóa đơn."))
+
+    err_msg = None
+    if request.method == "POST":
+        phuong_thuc = request.form.get("phuong_thuc")
+        err_msg = dao.xac_nhan_thanh_toan(hd.id, phuong_thuc)
+        if not err_msg:
+            return redirect(url_for("thu_ngan_chi_tiet_hoa_don", hd_id=hd.id, msg="Xác nhận thanh toán thành công!"))
+
+    return render_template(
+        "thu_ngan_chi_tiet_hoa_don.html",
+        page_name=f"Chi tiết hóa đơn #{hd.id}",
+        msg=request.args.get("msg"),
+        err_msg=err_msg,
+        hd=hd
+    )
 
 if __name__ == "__main__":
     app.run(debug=True)

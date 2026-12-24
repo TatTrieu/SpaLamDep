@@ -2,166 +2,139 @@
 
 {% block content %}
 {% if msg %}
-<div class="alert alert-success py-2 small">{{ msg }}</div>{% endif %}
+<div class="alert alert-success">{{ msg }}</div>
+{% endif %}
 {% if err_msg %}
-<div class="alert alert-danger py-2 small">{{ err_msg }}</div>{% endif %}
+<div class="alert alert-danger">{{ err_msg }}</div>
+{% endif %}
 
-<div class="row g-4">
-    <!-- Cột trái: Xem giờ trống & Đặt lịch -->
-    <div class="col-lg-5">
-        <div class="card border-0 shadow-sm rounded-4 mb-3">
-            <div class="card-body p-4">
-                <h6 class="fw-bold text-spa mb-3">1. Xem khung giờ trống</h6>
-                <form method="get" action="{{ url_for('khach_hang_home') }}">
-                    <div class="mb-2">
-                        <label class="form-label small fw-semibold">Dịch vụ</label>
-                        <select name="dich_vu_id" class="form-select form-select-sm" required>
-                            <option value="">-- Chọn dịch vụ --</option>
-                            {% for dv in ds_dich_vu %}
-                            <option value="{{ dv.id }}" {% if dich_vu_id== dv.id|string %}selected{% endif %}>
-                                {{ dv.ten_dich_vu }} ({{ dv.thoi_luong }}p - {{ "{:,.0f}".format(dv.gia) }}đ)
-                            </option>
-                            {% endfor %}
-                        </select>
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label small fw-semibold">Ngày</label>
-                        <input type="date" name="ngay" value="{{ ngay }}" min="{{ today }}"
-                               class="form-control form-control-sm" required>
-                    </div>
-                    <button type="submit" class="btn btn-outline-secondary btn-sm w-100">Xem giờ trống</button>
-                </form>
+<!-- Bước 1: Chọn dịch vụ và ngày để xem giờ trống -->
+<div class="card mb-3">
+    <div class="card-body">
+        <h5 class="text-spa">Đặt lịch hẹn</h5>
 
-                {% if dich_vu_id %}
-                <div class="mt-3">
-                    <div class="small text-muted mb-1">Bấm chọn giờ trống:</div>
-                    {% if ds_gio_trong %}
-                    <div class="d-flex flex-wrap gap-1">
-                        {% for g in ds_gio_trong %}
-                        <button type="button" class="btn btn-sm bg-blush"
-                                onclick="document.getElementById('gio').value='{{ g }}'">
-                            {{ g }}
-                        </button>
-                        {% endfor %}
-                    </div>
-                    {% else %}
-                    <small class="text-danger">Hết khung giờ trống trong ngày này.</small>
-                    {% endif %}
-                </div>
-                {% endif %}
-            </div>
-        </div>
-
-        <div class="card border-0 shadow-sm rounded-4">
-            <div class="card-body p-4">
-                <h6 class="fw-bold text-spa mb-3">2. Đặt lịch hẹn</h6>
-                <form method="post" action="{{ url_for('khach_hang_home') }}">
-                    <div class="mb-2">
-                        <label class="form-label small fw-semibold">Dịch vụ <span class="text-danger">*</span></label>
-                        <select name="dich_vu_id" class="form-select" required>
-                            <option value="">-- Chọn dịch vụ --</option>
-                            {% for dv in ds_dich_vu %}
-                            <option value="{{ dv.id }}" {% if dich_vu_id== dv.id|string %}selected{% endif %}>
-                                {{ dv.ten_dich_vu }} ({{ dv.thoi_luong }}p - {{ "{:,.0f}".format(dv.gia) }}đ)
-                            </option>
-                            {% endfor %}
-                        </select>
-                    </div>
-
-                    <div class="mb-2">
-                        <label class="form-label small fw-semibold">Ngày hẹn <span class="text-danger">*</span></label>
-                        <input type="date" name="ngay" value="{{ ngay }}" min="{{ today }}" class="form-control"
-                               required>
-                    </div>
-
-                    <div class="mb-3">
-                        <label for="gio" class="form-label small fw-semibold">Giờ hẹn <span class="text-danger">*</span></label>
-                        <select id="gio" name="gio" class="form-select" required>
-                            <option value="">-- Chọn giờ --</option>
-                            {% for h in range(7, 22) %}
-                            {% for m in ['00', '30'] %}
-                            {% set t = "%02d:%s"|format(h, m) %}
-                            <option value="{{ t }}" {% if gio== t %}selected{% endif %}>{{ t }}</option>
-                            {% endfor %}
-                            {% endfor %}
-                        </select>
-                    </div>
-
-                    <button type="submit" class="btn btn-spa w-100 fw-semibold">Xác nhận đặt lịch</button>
-                </form>
-            </div>
-        </div>
-    </div>
-
-    <!-- Cột phải: Lịch sử & Thông báo -->
-    <div class="col-lg-7">
-        <div class="card border-0 shadow-sm rounded-4 mb-4">
-            <div class="card-body p-4">
-                <h5 class="fw-bold text-spa mb-3">Lịch sử đặt lịch</h5>
-                <div class="table-responsive">
-                    <table class="table table-hover align-middle small">
-                        <thead class="table-light">
-                        <tr>
-                            <th>Thời gian</th>
-                            <th>Dịch vụ</th>
-                            <th>KTV</th>
-                            <th>Trạng thái</th>
-                            <th></th>
-                        </tr>
-                        </thead>
-                        <tbody>
-                        {% for l in ds_lich %}
-                        <tr>
-                            <td>{{ l.thoi_gian.strftime('%d/%m/%Y %H:%M') }}</td>
-                            <td>{{ l.dich_vu.ten_dich_vu }}</td>
-                            <td>{{ l.ky_thuat_vien.ho_ten if l.ky_thuat_vien else 'Chờ phân công' }}</td>
-                            <td>
-                                {% if l.trang_thai.name == 'CHO_XAC_NHAN' %}
-                                <span class="badge bg-warning text-dark">Chờ xác nhận</span>
-                                {% elif l.trang_thai.name == 'DA_XAC_NHAN' %}
-                                <span class="badge bg-info text-dark">Đã xác nhận</span>
-                                {% elif l.trang_thai.name == 'HOAN_THANH' %}
-                                <span class="badge bg-success">Hoàn thành</span>
-                                {% else %}
-                                <span class="badge bg-secondary">Đã hủy</span>
-                                {% endif %}
-                            </td>
-                            <td class="text-end">
-                                {% if l.trang_thai.name in ['CHO_XAC_NHAN', 'DA_XAC_NHAN'] and not l.phieu_dich_vu %}
-                                <form method="post" action="{{ url_for('khach_hang_huy', lich_id=l.id) }}">
-                                    <button type="submit" class="btn btn-outline-danger btn-sm"
-                                            onclick="return confirm('Hủy lịch này?')">Hủy
-                                    </button>
-                                </form>
-                                {% endif %}
-                            </td>
-                        </tr>
+        <form method="get" action="{{ url_for('khach_hang_home') }}" class="row g-2 mb-3">
+            <div class="col-md-5">
+                <label class="form-label">Dịch vụ</label>
+                <select name="dich_vu_id" class="form-select" required>
+                    <option value="">-- Chọn dịch vụ --</option>
+                    {% for dv in ds_dich_vu %}
+                        {% if dich_vu_id|string == dv.id|string %}
+                            <option value="{{ dv.id }}" selected>{{ dv.ten_dich_vu }} ({{ dv.thoi_luong }}p - {{ "{:,.0f}".format(dv.gia) }}đ)</option>
                         {% else %}
-                        <tr>
-                            <td colspan="5" class="text-center text-muted">Chưa có lịch hẹn nào.</td>
-                        </tr>
-                        {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        </div>
-
-        <div class="card border-0 shadow-sm rounded-4">
-            <div class="card-body p-4">
-                <h6 class="fw-bold text-spa mb-2">Thông báo</h6>
-                <ul class="list-group list-group-flush small">
-                    {% for tb in ds_thong_bao %}
-                    <li class="list-group-item px-0">
-                        <div>{{ tb.noi_dung }}</div>
-                        <small class="text-muted">{{ tb.thoi_diem_gui.strftime('%d/%m/%Y %H:%M') }}</small>
-                    </li>
-                    {% else %}
-                    <li class="list-group-item px-0 text-muted">Chưa có thông báo.</li>
+                            <option value="{{ dv.id }}">{{ dv.ten_dich_vu }} ({{ dv.thoi_luong }}p - {{ "{:,.0f}".format(dv.gia) }}đ)</option>
+                        {% endif %}
                     {% endfor %}
-                </ul>
+                </select>
             </div>
-        </div>
+
+            <div class="col-md-4">
+                <label class="form-label">Ngày hẹn</label>
+                <input type="date" name="ngay" value="{{ ngay }}" min="{{ today }}" class="form-control" required>
+            </div>
+
+            <div class="col-md-3 d-flex align-items-end">
+                <button type="submit" class="btn btn-secondary w-100">Xem giờ trống</button>
+            </div>
+        </form>
+
+        <!-- Bước 2: Chọn khung giờ 24h và xác nhận đặt -->
+        {% if dich_vu_id and ngay %}
+            {% if ds_gio_trong %}
+            <form method="post" action="{{ url_for('khach_hang_home') }}" class="row g-2">
+                <input type="hidden" name="dich_vu_id" value="{{ dich_vu_id }}">
+                <input type="hidden" name="ngay" value="{{ ngay }}">
+
+                <div class="col-md-6">
+                    <label class="form-label">Chọn giờ (24h)</label>
+                    <select name="gio" class="form-select" required>
+                        <option value="">-- Chọn khung giờ --</option>
+                        {% for g in ds_gio_trong %}
+                            {% if gio == g %}
+                                <option value="{{ g }}" selected>{{ g }}</option>
+                            {% else %}
+                                <option value="{{ g }}">{{ g }}</option>
+                            {% endif %}
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="col-md-6 d-flex align-items-end">
+                    <button type="submit" class="btn btn-spa">Xác nhận đặt lịch</button>
+                </div>
+            </form>
+            {% else %}
+            <div class="alert alert-warning mb-0">Ngày này đã kín lịch hoặc không có khung giờ trống.</div>
+            {% endif %}
+        {% endif %}
+    </div>
+</div>
+
+<!-- Lịch sử đặt lịch -->
+<div class="card mb-3">
+    <div class="card-body">
+        <h5 class="text-spa">Lịch hẹn của tôi</h5>
+        <table class="table table-bordered">
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>Thời gian</th>
+                    <th>Dịch vụ</th>
+                    <th>KTV</th>
+                    <th>Trạng thái</th>
+                    <th>Thao tác</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for l in ds_lich %}
+                <tr>
+                    <td>{{ l.id }}</td>
+                    <td>{{ l.thoi_gian.strftime('%d/%m/%Y %H:%M') }} ({{ l.thoi_luong }}p)</td>
+                    <td>{{ l.dich_vu.ten_dich_vu }}</td>
+                    <td>{% if l.ky_thuat_vien %}{{ l.ky_thuat_vien.ho_ten }}{% else %}Chưa phân công{% endif %}</td>
+                    <td>
+                        {% if l.trang_thai.name == 'CHO_XAC_NHAN' %}
+                            <span class="badge bg-warning text-dark">Chờ xác nhận</span>
+                        {% elif l.trang_thai.name == 'DA_XAC_NHAN' %}
+                            <span class="badge bg-info text-dark">Đã xác nhận</span>
+                        {% elif l.trang_thai.name == 'HOAN_THANH' %}
+                            <span class="badge bg-success">Hoàn thành</span>
+                        {% else %}
+                            <span class="badge bg-secondary">Đã hủy</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if l.trang_thai.name == 'CHO_XAC_NHAN' or l.trang_thai.name == 'DA_XAC_NHAN' %}
+                        <form method="post" action="{{ url_for('khach_hang_huy', lich_id=l.id) }}">
+                            <button type="submit" class="btn btn-danger btn-sm"
+                                    onclick="return confirm('Bạn có chắc muốn hủy lịch #{{ l.id }}?')">Hủy</button>
+                        </form>
+                        {% else %}
+                            -
+                        {% endif %}
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="6" class="text-center">Bạn chưa có lịch hẹn nào.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Thông báo -->
+<div class="card">
+    <div class="card-body">
+        <h5 class="text-spa">Thông báo</h5>
+        <ul class="list-group">
+            {% for tb in ds_thong_bao %}
+            <li class="list-group-item">
+                <b>{{ tb.thoi_diem_gui.strftime('%d/%m/%Y %H:%M') }}:</b> {{ tb.noi_dung }}
+            </li>
+            {% else %}
+            <li class="list-group-item text-center">Chưa có thông báo nào.</li>
+            {% endfor %}
+        </ul>
     </div>
 </div>
 {% endblock %}

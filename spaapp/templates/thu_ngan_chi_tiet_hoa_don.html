@@ -1,0 +1,96 @@
+{% extends 'layout/base.html' %}
+
+{% block content %}
+{% if msg %}
+<div class="alert alert-success">{{ msg }}</div>
+{% endif %}
+{% if err_msg %}
+<div class="alert alert-danger">{{ err_msg }}</div>
+{% endif %}
+
+<div class="card mb-3">
+    <div class="card-body">
+        <div class="d-flex justify-content-between mb-3">
+            <h5 class="text-spa">Hóa đơn #{{ hd.id }}</h5>
+            <a href="{{ url_for('thu_ngan_hoa_don') }}" class="btn btn-secondary btn-sm">Quay lại</a>
+        </div>
+
+        <p class="mb-1">Khách hàng: <b>{{ hd.khach_hang.ho_ten }}</b> ({{ hd.khach_hang.so_dien_thoai }})</p>
+        <p class="mb-1">Thu ngân: <b>{{ hd.thu_ngan.ho_ten }}</b> | Ngày lập: <b>{{ hd.ngay_lap.strftime('%d/%m/%Y %H:%M') }}</b></p>
+        <p class="mb-0">
+            Trạng thái:
+            {% if hd.trang_thai.name == 'DA_THANH_TOAN' %}
+                <span class="badge bg-success">Đã thanh toán</span>
+                | Phương thức: <b>{% if hd.phuong_thuc.name == 'TIEN_MAT' %}Tiền mặt{% else %}Chuyển khoản{% endif %}</b>
+                | Lúc: <b>{{ hd.ngay_thanh_toan.strftime('%d/%m/%Y %H:%M') }}</b>
+            {% else %}
+                <span class="badge bg-warning text-dark">Chưa thanh toán</span>
+            {% endif %}
+        </p>
+    </div>
+</div>
+
+<div class="card mb-3">
+    <div class="card-body">
+        <h6 class="text-spa">Chi tiết dịch vụ</h6>
+        <table class="table table-bordered">
+            <thead>
+                <tr>
+                    <th>Phiếu #</th>
+                    <th>Dịch vụ</th>
+                    <th>Giá gốc</th>
+                    <th>Giảm giá</th>
+                    <th>VAT</th>
+                    <th>Thành tiền</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for ct in hd.chi_tiet %}
+                <tr>
+                    <td>#{{ ct.phieu_dich_vu.id }}</td>
+                    <td>
+                        {{ ct.phieu_dich_vu.dat_lich.dich_vu.ten_dich_vu }}
+                        {% if ct.chinh_sach_giam_gia %}
+                            ({{ ct.chinh_sach_giam_gia.ten }})
+                        {% endif %}
+                    </td>
+                    <td>{{ "{:,.0f}".format(ct.phieu_dich_vu.gia) }}đ</td>
+                    <td>-{{ "{:,.0f}".format(ct.giam_gia) }}đ</td>
+                    <td>+{{ "{:,.0f}".format(ct.vat) }}đ</td>
+                    <td>{{ "{:,.0f}".format(ct.phieu_dich_vu.gia - ct.giam_gia + ct.vat) }}đ</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+            <tfoot>
+                <tr>
+                    <th colspan="5" class="text-end">Tổng cộng</th>
+                    <th class="text-spa">{{ "{:,.0f}".format(hd.tong_tien) }}đ</th>
+                </tr>
+            </tfoot>
+        </table>
+    </div>
+</div>
+
+{% if hd.trang_thai.name == 'CHUA_THANH_TOAN' %}
+<div class="card">
+    <div class="card-body">
+        <h6 class="text-spa">Xác nhận thanh toán</h6>
+        <form method="post" action="{{ url_for('thu_ngan_chi_tiet_hoa_don', hd_id=hd.id) }}" class="row g-2">
+            <div class="col-md-6">
+                <select name="phuong_thuc" class="form-select" required>
+                    <option value="">-- Chọn phương thức --</option>
+                    <option value="TIEN_MAT">Tiền mặt</option>
+                    <option value="CHUYEN_KHOAN">Chuyển khoản</option>
+                </select>
+            </div>
+            <div class="col-md-6">
+                <button type="submit" class="btn btn-spa"
+                        onclick="return confirm('Xác nhận đã thanh toán hóa đơn #{{ hd.id }}?')">
+                    Xác nhận thanh toán
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,81 @@
+{% extends 'layout/base.html' %}
+
+{% block content %}
+{% if msg %}
+<div class="alert alert-success">{{ msg }}</div>
+{% endif %}
+{% if err_msg %}
+<div class="alert alert-danger">{{ err_msg }}</div>
+{% endif %}
+
+<div class="row g-3">
+    <!-- Thông tin cá nhân & đổi ảnh từ thiết bị -->
+    <div class="col-md-7">
+        <div class="card">
+            <div class="card-body">
+                <h5 class="text-spa mb-3">Thông tin cá nhân</h5>
+
+                <div class="d-flex align-items-center gap-3 mb-3">
+                    <img src="{{ current_user.avatar or 'https://cdn-icons-png.flaticon.com/512/149/149071.png' }}"
+                         alt="Avatar" class="avatar-lg">
+                    <div>
+                        <h5 class="mb-1">{{ current_user.ho_ten }}</h5>
+                        <p class="mb-1 text-muted">Tài khoản: <b>{{ current_user.tai_khoan }}</b></p>
+                        <span class="badge bg-secondary">{{ current_user.vai_tro.name }}</span>
+                    </div>
+                </div>
+
+                <form method="post" action="{{ url_for('ho_so_view') }}" enctype="multipart/form-data">
+                    <div class="mb-3">
+                        <label class="form-label">Họ và tên</label>
+                        <input type="text" name="ho_ten" value="{{ current_user.ho_ten }}" class="form-control" required>
+                    </div>
+
+                    {% if current_user.vai_tro.name == 'KHACH_HANG' %}
+                    <div class="mb-3">
+                        <label class="form-label">Số điện thoại</label>
+                        <input type="text" name="so_dien_thoai" value="{{ current_user.so_dien_thoai }}" class="form-control" required>
+                    </div>
+                    {% endif %}
+
+                    <div class="mb-3">
+                        <label class="form-label">Chọn ảnh đại diện mới từ thiết bị</label>
+                        <input type="file" name="avatar" accept="image/*" class="form-control">
+                        <small class="text-muted">Bỏ trống nếu giữ nguyên ảnh hiện tại.</small>
+                    </div>
+
+                    <button type="submit" class="btn btn-spa">Lưu thay đổi</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Đổi mật khẩu -->
+    <div class="col-md-5">
+        <div class="card">
+            <div class="card-body">
+                <h5 class="text-spa mb-3">Đổi mật khẩu</h5>
+
+                <form method="post" action="{{ url_for('doi_mat_khau_view') }}">
+                    <div class="mb-3">
+                        <label class="form-label">Mật khẩu hiện tại</label>
+                        <input type="password" name="mat_khau_cu" class="form-control" required>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">Mật khẩu mới</label>
+                        <input type="password" name="mat_khau_moi" class="form-control" required>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">Nhập lại mật khẩu mới</label>
+                        <input type="password" name="nhap_lai" class="form-control" required>
+                    </div>
+
+                    <button type="submit" class="btn btn-spa">Cập nhật mật khẩu</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

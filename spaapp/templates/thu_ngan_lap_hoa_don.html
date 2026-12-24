@@ -1,0 +1,75 @@
+{% extends 'layout/base.html' %}
+
+{% block content %}
+{% if msg %}
+<div class="alert alert-success">{{ msg }}</div>
+{% endif %}
+{% if err_msg %}
+<div class="alert alert-danger">{{ err_msg }}</div>
+{% endif %}
+
+<form method="get" action="{{ url_for('thu_ngan_lap_hoa_don') }}" class="row g-2 mb-3">
+    <div class="col-md-8">
+        <input type="text" name="kw" value="{{ kw }}" class="form-control"
+               placeholder="Tìm theo tên hoặc SĐT khách hàng...">
+    </div>
+    <div class="col-md-4">
+        <button type="submit" class="btn btn-spa">Tìm</button>
+        <a href="{{ url_for('thu_ngan_lap_hoa_don') }}" class="btn btn-secondary">Xóa lọc</a>
+    </div>
+</form>
+
+<div class="card">
+    <div class="card-body">
+        <h5 class="text-spa">Phiếu dịch vụ chờ lập hóa đơn</h5>
+        <p>VAT: <b>{{ quy_dinh.muc_vat }}%</b> | Giảm giá tối đa: <b>{{ quy_dinh.giam_gia_toi_da }}%</b></p>
+
+        <form method="post" action="{{ url_for('thu_ngan_lap_hoa_don') }}">
+            <table class="table table-bordered">
+                <thead>
+                    <tr>
+                        <th>Chọn</th>
+                        <th>Phiếu #</th>
+                        <th>Khách hàng</th>
+                        <th>Dịch vụ</th>
+                        <th>Thời gian</th>
+                        <th>Giá</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for p in ds_phieu %}
+                    <tr>
+                        <td><input type="checkbox" name="phieu_id" value="{{ p.id }}"></td>
+                        <td>#{{ p.id }}</td>
+                        <td>{{ p.dat_lich.khach_hang.ho_ten }} ({{ p.dat_lich.khach_hang.so_dien_thoai }})</td>
+                        <td>{{ p.dat_lich.dich_vu.ten_dich_vu }} ({{ p.thoi_luong }}p)</td>
+                        <td>{{ p.dat_lich.thoi_gian.strftime('%d/%m/%Y %H:%M') }}</td>
+                        <td>{{ "{:,.0f}".format(p.gia) }}đ</td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="6" class="text-center">Không có phiếu dịch vụ nào chờ lập hóa đơn.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+
+            {% if ds_phieu %}
+            <div class="row g-2">
+                <div class="col-md-6">
+                    <select name="giam_gia_id" class="form-select">
+                        <option value="">-- Không giảm giá --</option>
+                        {% for gg in ds_giam_gia %}
+                        <option value="{{ gg.id }}">{{ gg.ten }} ({{ gg.phan_tram }}%)</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-6">
+                    <button type="submit" class="btn btn-spa">Lập hóa đơn</button>
+                </div>
+            </div>
+            {% endif %}
+        </form>
+    </div>
+</div>
+{% endblock %}

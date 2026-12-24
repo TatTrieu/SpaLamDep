@@ -73,3 +73,19 @@ body {
     .sidebar { position: static; width: 100%; height: auto; }
     .main-wrapper { margin-left: 0; }
 }
+
+.avatar-sm {
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    object-fit: cover;
+    border: 2px solid #F3D5D8;
+}
+
+.avatar-lg {
+    width: 110px;
+    height: 110px;
+    border-radius: 50%;
+    object-fit: cover;
+    border: 3px solid #7F1D1D;
+}
