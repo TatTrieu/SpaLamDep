@@ -230,14 +230,62 @@ def le_tan_tao_lich():
     )
 
 
-# --- CÁC TRANG KHUNG CHO CÁC VAI TRÒ CÒN LẠI ---
+# --- KỸ THUẬT VIÊN: LỊCH LÀM VIỆC & LẬP PHIẾU DỊCH VỤ ---
 @app.route("/ktv/lich-lam-viec")
 @login_required
 @role_required(VaiTro.KY_THUAT_VIEN)
 def ktv_lich_lam_viec():
-    return render_template("index.html", page_name="Lịch làm việc của tôi")
+    ngay = request.args.get("ngay", "")
+    trang_thai = request.args.get("trang_thai", "")
+
+    return render_template(
+        "ktv_lich_lam_viec.html",
+        page_name="Lịch làm việc của tôi",
+        msg=request.args.get("msg"),
+        err_msg=request.args.get("err_msg"),
+        ngay=ngay,
+        trang_thai=trang_thai,
+        ds_lich=dao.load_lich_ktv(current_user.id, ngay, trang_thai)
+    )
 
 
+@app.route("/ktv/phieu-dich-vu/<int:lich_id>", methods=["GET", "POST"])
+@login_required
+@role_required(VaiTro.KY_THUAT_VIEN)
+def ktv_phieu_dich_vu(lich_id):
+    lich = dao.get_dat_lich_by_id(lich_id)
+    if not lich or lich.ky_thuat_vien_id != current_user.id:
+        return redirect(url_for("ktv_lich_lam_viec", err_msg="Không tìm thấy lịch hoặc bạn không phụ trách lịch này."))
+
+    phieu = dao.get_phieu_by_lich(lich.id)
+    err_msg = None
+    thoi_luong = lich.thoi_luong
+    ghi_chu = ""
+    phan_hoi = ""
+
+    if request.method == "POST" and not phieu:
+        thoi_luong = request.form.get("thoi_luong", "")
+        ghi_chu = request.form.get("ghi_chu", "")
+        phan_hoi = request.form.get("phan_hoi", "")
+
+        err_msg = dao.lap_phieu_dich_vu(lich.id, current_user.id, thoi_luong, ghi_chu, phan_hoi)
+        if not err_msg:
+            return redirect(url_for("ktv_phieu_dich_vu", lich_id=lich.id, msg="Lập phiếu dịch vụ thành công!"))
+
+    return render_template(
+        "ktv_phieu_dich_vu.html",
+        page_name=f"Phiếu dịch vụ - Lịch #{lich.id}",
+        msg=request.args.get("msg"),
+        err_msg=err_msg,
+        lich=lich,
+        phieu=phieu,
+        thoi_luong=thoi_luong,
+        ghi_chu=ghi_chu,
+        phan_hoi=phan_hoi
+    )
+
+
+# --- CÁC TRANG KHUNG CHO CÁC VAI TRÒ CÒN LẠI ---
 @app.route("/thu-ngan/lap-hoa-don")
 @login_required
 @role_required(VaiTro.THU_NGAN)

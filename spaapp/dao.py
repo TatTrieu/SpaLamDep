@@ -2,7 +2,7 @@ import hashlib
 import re
 from datetime import datetime, time, timedelta
 from spaapp import db
-from spaapp.models import NguoiDung, KhachHang, KyThuatVien, DichVu, DatLich, ThongBao, QuyDinh, TrangThaiLich
+from spaapp.models import NguoiDung, KhachHang, KyThuatVien, DichVu, DatLich, ThongBao, QuyDinh, TrangThaiLich, PhieuDichVu
 
 
 def hash_md5(password):
@@ -359,5 +359,68 @@ def huy_lich(lich_id, le_tan_id=None, khach_hang_id=None):
     if le_tan_id:
         lich.le_tan_id = le_tan_id
     tao_thong_bao(lich.id, f"Lịch {lich.dich_vu.ten_dich_vu} lúc {lich.thoi_gian.strftime('%d/%m/%Y %H:%M')} đã bị hủy.")
+    db.session.commit()
+    return None
+
+# --- CHẶNG 4: LỊCH LÀM VIỆC KTV & LẬP PHIẾU DỊCH VỤ ---
+def load_lich_ktv(ktv_id, ngay_str=None, trang_thai=None):
+    query = DatLich.query.filter(
+        DatLich.ky_thuat_vien_id == ktv_id,
+        DatLich.trang_thai != TrangThaiLich.DA_HUY
+    )
+
+    if ngay_str:
+        ngay = datetime.strptime(ngay_str, "%Y-%m-%d").date()
+        query = query.filter(
+            DatLich.thoi_gian >= datetime.combine(ngay, time.min),
+            DatLich.thoi_gian <= datetime.combine(ngay, time.max)
+        )
+
+    if trang_thai == "DA_XAC_NHAN":
+        query = query.filter(DatLich.trang_thai == TrangThaiLich.DA_XAC_NHAN)
+    elif trang_thai == "HOAN_THANH":
+        query = query.filter(DatLich.trang_thai == TrangThaiLich.HOAN_THANH)
+
+    return query.order_by(DatLich.thoi_gian.asc()).all()
+
+
+def get_dat_lich_by_id(lich_id):
+    return DatLich.query.get(lich_id)
+
+
+def get_phieu_by_lich(lich_id):
+    return PhieuDichVu.query.filter_by(dat_lich_id=lich_id).first()
+
+
+def lap_phieu_dich_vu(lich_id, ktv_id, thoi_luong_str, ghi_chu="", phan_hoi=""):
+    lich = DatLich.query.get(lich_id)
+    if not lich or lich.ky_thuat_vien_id != ktv_id:
+        return "Không tìm thấy lịch hoặc bạn không phụ trách lịch này."
+    if lich.trang_thai != TrangThaiLich.DA_XAC_NHAN or get_phieu_by_lich(lich.id):
+        return "Lịch này không thể lập phiếu dịch vụ."
+
+    try:
+        thoi_luong = int(thoi_luong_str)
+    except ValueError:
+        return "Thời lượng thực hiện phải là số nguyên."
+
+    if thoi_luong <= 0:
+        return "Thời lượng thực hiện phải lớn hơn 0."
+
+    # Chốt giá dịch vụ tại thời điểm lập phiếu (C6, C12)
+    phieu = PhieuDichVu(
+        dat_lich_id=lich.id,
+        thoi_luong=thoi_luong,
+        gia=lich.dich_vu.gia,
+        ghi_chu=ghi_chu.strip(),
+        phan_hoi=phan_hoi.strip()
+    )
+    db.session.add(phieu)
+
+    lich.trang_thai = TrangThaiLich.HOAN_THANH
+    tao_thong_bao(
+        lich.id,
+        f"Dịch vụ {lich.dich_vu.ten_dich_vu} lúc {lich.thoi_gian.strftime('%d/%m/%Y %H:%M')} đã hoàn thành."
+    )
     db.session.commit()
     return None
