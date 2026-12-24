@@ -1,3 +1,4 @@
+from datetime import date
 from flask import render_template, request, redirect, url_for
 from flask_login import login_user, logout_user, login_required, current_user
 from spaapp import app, login, dao
@@ -90,21 +91,146 @@ def logout_view():
     return redirect(url_for("login_view"))
 
 
-# --- 6 TRANG ĐÍCH TẠM THỜI CHO 6 VAI TRÒ ---
-@app.route("/khach-hang")
+# --- KHÁCH HÀNG: ĐẶT LỊCH & LỊCH SỬ ---
+@app.route("/khach-hang", methods=["GET", "POST"])
 @login_required
 @role_required(VaiTro.KHACH_HANG)
 def khach_hang_home():
-    return render_template("index.html", page_name="Đặt lịch, lịch sử và hóa đơn của tôi")
+    err_msg = request.args.get("err_msg")
+    msg = request.args.get("msg")
+    today = date.today().strftime("%Y-%m-%d")
+
+    dich_vu_id = request.args.get("dich_vu_id")
+    ngay = request.args.get("ngay", today)
+    gio = ""
+
+    if request.method == "POST":
+        dich_vu_id = request.form.get("dich_vu_id")
+        ngay = request.form.get("ngay")
+        gio = request.form.get("gio")
+
+        err_msg = dao.dat_lich_online(current_user.id, dich_vu_id, ngay, gio)
+        if not err_msg:
+            return redirect(url_for("khach_hang_home", msg="Đặt lịch thành công! Vui lòng chờ xác nhận."))
+
+    ds_gio_trong = dao.goi_y_gio_trong(dich_vu_id, ngay)
+
+    return render_template(
+        "khach_hang.html",
+        page_name="Đặt lịch & Lịch sử",
+        msg=msg,
+        err_msg=err_msg,
+        today=today,
+        dich_vu_id=dich_vu_id,
+        ngay=ngay,
+        gio=gio,
+        ds_dich_vu=dao.load_dich_vu(),
+        ds_gio_trong=ds_gio_trong,
+        ds_lich=dao.load_lich_khach(current_user.id),
+        ds_thong_bao=dao.load_thong_bao(current_user.id)
+    )
 
 
+@app.route("/khach-hang/huy/<int:lich_id>", methods=["POST"])
+@login_required
+@role_required(VaiTro.KHACH_HANG)
+def khach_hang_huy(lich_id):
+    err = dao.huy_lich(lich_id, khach_hang_id=current_user.id)
+    if err:
+        return redirect(url_for("khach_hang_home", err_msg=err))
+    return redirect(url_for("khach_hang_home", msg="Đã hủy lịch hẹn."))
+
+
+# --- LỄ TÂN: DANH SÁCH ĐẶT LỊCH ---
 @app.route("/le-tan/dat-lich")
 @login_required
 @role_required(VaiTro.LE_TAN)
 def le_tan_dat_lich():
-    return render_template("index.html", page_name="Danh sách đặt lịch")
+    ngay = request.args.get("ngay", "")
+    trang_thai = request.args.get("trang_thai", "")
+    kw = request.args.get("kw", "")
+
+    return render_template(
+        "le_tan_dat_lich.html",
+        page_name="Danh sách đặt lịch",
+        msg=request.args.get("msg"),
+        err_msg=request.args.get("err_msg"),
+        ngay=ngay,
+        trang_thai=trang_thai,
+        kw=kw,
+        ds_ktv=dao.load_ktv(),
+        ds_lich=dao.load_dat_lich(ngay, trang_thai, kw)
+    )
 
 
+@app.route("/le-tan/phan-cong/<int:lich_id>", methods=["POST"])
+@login_required
+@role_required(VaiTro.LE_TAN)
+def le_tan_phan_cong(lich_id):
+    ktv_id = request.form.get("ky_thuat_vien_id")
+    err = dao.phan_cong_ktv(lich_id, current_user.id, ktv_id)
+    if err:
+        return redirect(url_for("le_tan_dat_lich", err_msg=err))
+    return redirect(url_for("le_tan_dat_lich", msg="Đã xác nhận và phân công KTV."))
+
+
+@app.route("/le-tan/huy/<int:lich_id>", methods=["POST"])
+@login_required
+@role_required(VaiTro.LE_TAN)
+def le_tan_huy(lich_id):
+    err = dao.huy_lich(lich_id, le_tan_id=current_user.id)
+    if err:
+        return redirect(url_for("le_tan_dat_lich", err_msg=err))
+    return redirect(url_for("le_tan_dat_lich", msg="Đã hủy lịch đặt."))
+
+
+# --- LỄ TÂN: TẠO LỊCH TRỰC TIẾP ---
+@app.route("/le-tan/tao-lich", methods=["GET", "POST"])
+@login_required
+@role_required(VaiTro.LE_TAN)
+def le_tan_tao_lich():
+    err_msg = None
+    today = date.today().strftime("%Y-%m-%d")
+
+    ho_ten = ""
+    sdt = ""
+    dich_vu_id = request.args.get("dich_vu_id")
+    ktv_id = request.args.get("ktv_id")
+    ngay = request.args.get("ngay", today)
+    gio = ""
+
+    if request.method == "POST":
+        ho_ten = request.form.get("ho_ten", "")
+        sdt = request.form.get("so_dien_thoai", "")
+        dich_vu_id = request.form.get("dich_vu_id")
+        ktv_id = request.form.get("ktv_id")
+        ngay = request.form.get("ngay")
+        gio = request.form.get("gio")
+
+        err_msg = dao.tao_lich_truc_tiep(current_user.id, ho_ten, sdt, dich_vu_id, ngay, gio, ktv_id)
+        if not err_msg:
+            return redirect(url_for("le_tan_dat_lich", msg="Tạo lịch trực tiếp thành công!"))
+
+    ds_gio_trong = dao.goi_y_gio_trong(dich_vu_id, ngay, ktv_id)
+
+    return render_template(
+        "le_tan_tao_lich.html",
+        page_name="Tạo lịch trực tiếp",
+        err_msg=err_msg,
+        today=today,
+        ho_ten=ho_ten,
+        sdt=sdt,
+        dich_vu_id=dich_vu_id,
+        ktv_id=ktv_id,
+        ngay=ngay,
+        gio=gio,
+        ds_dich_vu=dao.load_dich_vu(),
+        ds_ktv=dao.load_ktv(),
+        ds_gio_trong=ds_gio_trong
+    )
+
+
+# --- CÁC TRANG KHUNG CHO CÁC VAI TRÒ CÒN LẠI ---
 @app.route("/ktv/lich-lam-viec")
 @login_required
 @role_required(VaiTro.KY_THUAT_VIEN)
@@ -119,6 +245,13 @@ def thu_ngan_lap_hoa_don():
     return render_template("index.html", page_name="Lập hóa đơn thanh toán")
 
 
+@app.route("/thu-ngan/hoa-don")
+@login_required
+@role_required(VaiTro.THU_NGAN)
+def thu_ngan_hoa_don():
+    return render_template("index.html", page_name="Hóa đơn đã lập")
+
+
 @app.route("/quan-tri/bao-cao")
 @login_required
 @role_required(VaiTro.QUAN_TRI_VIEN)
@@ -126,11 +259,25 @@ def qtv_bao_cao():
     return render_template("index.html", page_name="Báo cáo thống kê")
 
 
+@app.route("/quan-tri/nhan-vien")
+@login_required
+@role_required(VaiTro.QUAN_TRI_VIEN)
+def qtv_nhan_vien():
+    return render_template("index.html", page_name="Quản lý tài khoản nhân viên")
+
+
 @app.route("/quan-ly/quy-dinh")
 @login_required
 @role_required(VaiTro.QUAN_LY)
 def quan_ly_quy_dinh():
     return render_template("index.html", page_name="Quy định hệ thống")
+
+
+@app.route("/quan-ly/dich-vu")
+@login_required
+@role_required(VaiTro.QUAN_LY)
+def quan_ly_dich_vu():
+    return render_template("index.html", page_name="Quản lý dịch vụ")
 
 
 @app.errorhandler(403)

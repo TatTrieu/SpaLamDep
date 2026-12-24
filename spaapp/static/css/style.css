@@ -1,0 +1,75 @@
+body {
+    background-color: #FFFDF7;
+    font-family: 'Segoe UI', sans-serif;
+}
+
+/* Nền trang Đăng nhập / Đăng ký */
+.auth-page {
+    background: #FFFDF7 url("../images/bglogin.png") center/cover no-repeat fixed;
+}
+.auth-card {
+    background: rgba(255, 253, 247, 0.95);
+    max-width: 420px;
+    border: 1px solid #F3D5D8;
+}
+
+/* Khung Sidebar */
+.sidebar {
+    width: 240px;
+    height: 100vh;
+    background: #fff;
+    border-right: 1px solid #F3D5D8;
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 1000;
+}
+.sidebar-brand {
+    padding: 18px;
+    text-align: center;
+    font-weight: 700;
+    font-size: 1.2rem;
+    color: #7F1D1D;
+    border-bottom: 1px solid #F3D5D8;
+}
+.sidebar .nav-link {
+    color: #444;
+    padding: 12px 20px;
+    font-weight: 500;
+}
+.sidebar .nav-link i {
+    width: 24px;
+    margin-right: 6px;
+}
+.sidebar .nav-link:hover,
+.sidebar .nav-link.active {
+    color: #7F1D1D;
+    background-color: #FDF2F3;
+    border-right: 4px solid #7F1D1D;
+    font-weight: 600;
+}
+
+/* Vùng nội dung, Header, Footer */
+.main-wrapper {
+    margin-left: 240px;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+}
+.spa-header {
+    border-bottom: 1px solid #F3D5D8;
+}
+.spa-footer {
+    border-top: 1px solid #F3D5D8;
+}
+
+/* Class màu dùng chung */
+.text-spa { color: #7F1D1D !important; }
+.bg-blush { background-color: #F3D5D8 !important; color: #7F1D1D !important; }
+.btn-spa { background-color: #7F1D1D; color: #fff; border: none; }
+.btn-spa:hover { background-color: #631616; color: #fff; }
+
+@media (max-width: 768px) {
+    .sidebar { position: static; width: 100%; height: auto; }
+    .main-wrapper { margin-left: 0; }
+}

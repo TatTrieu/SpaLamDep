@@ -1,18 +1,30 @@
-<nav class="navbar navbar-expand-sm bg-dark navbar-dark">
-    <div class="container-fluid">
-        <a class="navbar-brand fw-bold" href="{{ url_for('index') }}">SPA BEAUTY</a>
-        <ul class="navbar-nav me-auto">
-            {% if current_user.is_authenticated %}
-                <li class="nav-item">
-                    <span class="nav-link text-info">Chào {{ current_user.ho_ten }} ({{ current_user.vai_tro.name }})</span>
-                </li>
-                <li class="nav-item">
-                    <a class="nav-link text-danger" href="{{ url_for('logout_view') }}">Đăng xuất</a>
-                </li>
-            {% else %}
-                <li class="nav-item"><a class="nav-link text-success" href="{{ url_for('login_view') }}">Đăng nhập</a></li>
-                <li class="nav-item"><a class="nav-link text-warning" href="{{ url_for('register_view') }}">Đăng ký</a></li>
-            {% endif %}
-        </ul>
+{% set ten_vai_tro = {
+    'KHACH_HANG': 'Khách hàng',
+    'LE_TAN': 'Lễ tân',
+    'KY_THUAT_VIEN': 'Kỹ thuật viên',
+    'THU_NGAN': 'Thu ngân',
+    'QUAN_TRI_VIEN': 'Quản trị viên',
+    'QUAN_LY': 'Quản lý Spa'
+} %}
+
+<header class="d-flex justify-content-between align-items-center px-4 py-3 bg-white spa-header">
+    <div class="d-flex align-items-center">
+        <button class="btn btn-light btn-sm me-2 d-md-none" type="button"
+                data-bs-toggle="collapse" data-bs-target="#sidebarMenu">
+            <i class="fa-solid fa-bars"></i>
+        </button>
+        <h5 class="mb-0 fw-bold text-spa">{{ page_name or 'Hệ thống Quản lý Spa' }}</h5>
     </div>
-</nav>
+
+    {% if current_user.is_authenticated %}
+    <div class="d-flex align-items-center gap-3">
+        <div class="text-end">
+            <div class="fw-semibold small">{{ current_user.ho_ten }}</div>
+            <span class="badge bg-blush">{{ ten_vai_tro[current_user.vai_tro.name] }}</span>
+        </div>
+        <a href="{{ url_for('logout_view') }}" class="btn btn-outline-danger btn-sm" title="Đăng xuất">
+            <i class="fa-solid fa-right-from-bracket"></i>
+        </a>
+    </div>
+    {% endif %}
+</header>

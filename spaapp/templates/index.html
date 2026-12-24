@@ -1,11 +1,12 @@
 {% extends 'layout/base.html' %}
 
-{% block title %}{{ page_name }} - Quản lý Spa{% endblock %}
-
 {% block content %}
-<div class="p-4 bg-light rounded-3 border">
-    <h3 class="fw-bold">{{ page_name }}</h3>
-    <p class="mb-1">Tài khoản: <strong>{{ current_user.ho_ten }}</strong> ({{ current_user.tai_khoan }})</p>
-    <span class="badge bg-danger">Vai trò: {{ current_user.vai_tro.name }}</span>
+<div class="card border-0 shadow-sm rounded-4">
+    <div class="card-body p-4">
+        <h4 class="fw-bold text-spa mb-2">{{ page_name }}</h4>
+        <p class="text-muted mb-0">
+            Xin chào <strong>{{ current_user.ho_ten }}</strong> ({{ current_user.tai_khoan }}).
+        </p>
+    </div>
 </div>
 {% endblock %}
