@@ -100,14 +100,8 @@ def get_quy_dinh():
     return QuyDinh.query.first()
 
 
-def load_dich_vu(kw=None):
-    query = DichVu.query
-    if kw:
-        kw = kw.strip()
-        query = query.filter(
-            DichVu.ten_dich_vu.contains(kw) | DichVu.ma_dich_vu.contains(kw)
-        )
-    return query.order_by(DichVu.id.asc()).all()
+def load_dich_vu():
+    return DichVu.query.all()
 
 
 def load_ktv():
@@ -634,4 +628,3 @@ def doi_mat_khau(user_id, mat_khau_cu, mat_khau_moi, nhap_lai):
     user.mat_khau = hashlib.md5(mat_khau_moi.encode("utf-8")).hexdigest()
     db.session.commit()
     return None
-
