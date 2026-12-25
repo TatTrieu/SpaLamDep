@@ -1,0 +1,172 @@
+{% extends 'layout/base.html' %}
+
+{% block content %}
+<!-- Bộ lọc năm / tháng -->
+<div class="card mb-3">
+    <div class="card-body">
+        <form method="get" action="{{ url_for('qtv_bao_cao') }}" class="row g-2 align-items-end">
+            <div class="col-md-3">
+                <label class="form-label">Năm thống kê</label>
+                <input type="number" name="nam" value="{{ nam }}" min="2020" max="2035" class="form-control">
+            </div>
+
+            <div class="col-md-3">
+                <label class="form-label">Tháng (lọc chi tiết dịch vụ)</label>
+                <select name="thang" class="form-select">
+                    <option value="">-- Cả năm {{ nam }} --</option>
+                    {% for t in range(1, 13) %}
+                    <option value="{{ t }}" {% if thang == t %}selected{% endif %}>Tháng {{ t }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="col-md-3">
+                <button type="submit" class="btn btn-spa">Xem báo cáo</button>
+                <a href="{{ url_for('qtv_bao_cao') }}" class="btn btn-secondary">Mặc định</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- 3 thẻ tổng quan -->
+<div class="row g-3 mb-3">
+    <div class="col-md-4">
+        <div class="card text-center">
+            <div class="card-body">
+                <div class="text-muted small">Tổng doanh thu {% if thang %}tháng {{ thang }}/{% endif %}{{ nam }}</div>
+                <h4 class="text-spa fw-bold mt-1">{{ "{:,.0f}".format(tong_doanh_thu) }}đ</h4>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card text-center">
+            <div class="card-body">
+                <div class="text-muted small">Số hóa đơn đã thanh toán</div>
+                <h4 class="text-spa fw-bold mt-1">{{ tong_hoa_don }}</h4>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card text-center">
+            <div class="card-body">
+                <div class="text-muted small">Tổng lượt sử dụng dịch vụ</div>
+                <h4 class="text-spa fw-bold mt-1">{{ tong_luot_dv }}</h4>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Thống kê doanh thu theo tháng -->
+<div class="card mb-3">
+    <div class="card-body">
+        <h5 class="text-spa mb-3">Doanh thu theo tháng (Năm {{ nam }})</h5>
+        <div class="row g-3 align-items-center">
+            <div class="col-md-5">
+                <table class="table table-bordered">
+                    <thead>
+                        <tr>
+                            <th>Tháng</th>
+                            <th>Số hóa đơn</th>
+                            <th>Doanh thu</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for r in tk_thang %}
+                        <tr>
+                            <td>Tháng {{ r.thang|int }}</td>
+                            <td>{{ r.so_hoa_don }}</td>
+                            <td><b>{{ "{:,.0f}".format(r.doanh_thu or 0) }}đ</b></td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="3" class="text-center">Chưa có hóa đơn thanh toán trong năm {{ nam }}.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            <div class="col-md-7">
+                <canvas id="doanhThuChart"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Thống kê tần suất & doanh thu theo dịch vụ -->
+<div class="card">
+    <div class="card-body">
+        <h5 class="text-spa mb-3">
+            Tần suất & doanh thu theo dịch vụ ({% if thang %}Tháng {{ thang }}/{% endif %}Năm {{ nam }})
+        </h5>
+        <div class="row g-3 align-items-center">
+            <div class="col-md-7">
+                <table class="table table-bordered">
+                    <thead>
+                        <tr>
+                            <th>Mã DV</th>
+                            <th>Tên dịch vụ</th>
+                            <th>Số lượt</th>
+                            <th>Doanh thu</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for dv in tk_dich_vu %}
+                        <tr>
+                            <td>{{ dv.ma_dich_vu }}</td>
+                            <td><b>{{ dv.ten_dich_vu }}</b></td>
+                            <td>{{ dv.so_luot }}</td>
+                            <td>{{ "{:,.0f}".format(dv.doanh_thu or 0) }}đ</td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="4" class="text-center">Chưa có dữ liệu dịch vụ trong kỳ này.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            <div class="col-md-5">
+                <canvas id="dichVuChart"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+    const labelsThang = [{% for r in tk_thang %}'Tháng {{ r.thang|int }}',{% endfor %}];
+    const dataThang = [{% for r in tk_thang %}{{ r.doanh_thu or 0 }},{% endfor %}];
+
+    const labelsDV = [{% for dv in tk_dich_vu %}'{{ dv.ten_dich_vu }}',{% endfor %}];
+    const dataDV = [{% for dv in tk_dich_vu %}{{ dv.so_luot }},{% endfor %}];
+
+    window.onload = function () {
+        if (labelsThang.length > 0) {
+            new Chart(document.getElementById('doanhThuChart'), {
+                type: 'bar',
+                data: {
+                    labels: labelsThang,
+                    datasets: [{
+                        label: 'Doanh thu (VNĐ)',
+                        data: dataThang,
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    scales: { y: { beginAtZero: true } }
+                }
+            });
+        }
+
+        if (labelsDV.length > 0) {
+            new Chart(document.getElementById('dichVuChart'), {
+                type: 'doughnut',
+                data: {
+                    labels: labelsDV,
+                    datasets: [{
+                        label: 'Số lượt sử dụng',
+                        data: dataDV,
+                        borderWidth: 1
+                    }]
+                }
+            });
+        }
+    };
+</script>
+{% endblock %}

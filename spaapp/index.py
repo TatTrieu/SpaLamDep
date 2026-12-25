@@ -329,19 +329,6 @@ def ktv_phieu_dich_vu(lich_id):
         phan_hoi=phan_hoi
     )
 
-@app.route("/quan-tri/bao-cao")
-@login_required
-@role_required(VaiTro.QUAN_TRI_VIEN)
-def qtv_bao_cao():
-    return render_template("index.html", page_name="Báo cáo thống kê")
-
-
-@app.route("/quan-tri/nhan-vien")
-@login_required
-@role_required(VaiTro.QUAN_TRI_VIEN)
-def qtv_nhan_vien():
-    return render_template("index.html", page_name="Quản lý tài khoản nhân viên")
-
 
 @app.errorhandler(403)
 def forbidden(e):
@@ -516,6 +503,92 @@ def quan_ly_xoa_dich_vu(dv_id):
     if err_msg:
         return redirect(url_for("quan_ly_dich_vu", err_msg=err_msg))
     return redirect(url_for("quan_ly_dich_vu", msg="Đã xóa dịch vụ."))
+
+# --- QUẢN TRỊ VIÊN: BÁO CÁO THỐNG KÊ & QUẢN LÝ NHÂN VIÊN ---
+@app.route("/quan-tri/bao-cao")
+@login_required
+@role_required(VaiTro.QUAN_TRI_VIEN)
+def qtv_bao_cao():
+    nam_hien_tai = date.today().year
+    try:
+        nam = int(request.args.get("nam", nam_hien_tai))
+    except ValueError:
+        nam = nam_hien_tai
+
+    thang_str = request.args.get("thang", "")
+    thang = int(thang_str) if thang_str.isdigit() and 1 <= int(thang_str) <= 12 else None
+
+    tk_thang = dao.thong_ke_doanh_thu_thang(nam)
+    tk_dich_vu = dao.thong_ke_dich_vu(nam, thang)
+
+    if thang:
+        tong_hoa_don = sum(r.so_hoa_don for r in tk_thang if int(r.thang) == thang)
+        tong_doanh_thu = sum((r.doanh_thu or 0) for r in tk_thang if int(r.thang) == thang)
+    else:
+        tong_hoa_don = sum(r.so_hoa_don for r in tk_thang)
+        tong_doanh_thu = sum((r.doanh_thu or 0) for r in tk_thang)
+
+    tong_luot_dv = sum(r.so_luot for r in tk_dich_vu)
+
+    return render_template(
+        "qtv_bao_cao.html",
+        page_name="Báo cáo thống kê",
+        nam=nam,
+        thang=thang,
+        tk_thang=tk_thang,
+        tk_dich_vu=tk_dich_vu,
+        tong_hoa_don=tong_hoa_don,
+        tong_doanh_thu=tong_doanh_thu,
+        tong_luot_dv=tong_luot_dv
+    )
+
+
+@app.route("/quan-tri/nhan-vien")
+@login_required
+@role_required(VaiTro.QUAN_TRI_VIEN)
+def qtv_nhan_vien():
+    vai_tro = request.args.get("vai_tro", "")
+    kw = request.args.get("kw", "")
+    edit_id = request.args.get("edit_id")
+    nv_sua = dao.get_nhan_vien_by_id(int(edit_id)) if edit_id else None
+
+    return render_template(
+        "qtv_nhan_vien.html",
+        page_name="Quản lý tài khoản nhân viên",
+        msg=request.args.get("msg"),
+        err_msg=request.args.get("err_msg"),
+        vai_tro=vai_tro,
+        kw=kw,
+        ds_nhan_vien=dao.load_nhan_vien(vai_tro, kw),
+        nv_sua=nv_sua
+    )
+
+
+@app.route("/quan-tri/nhan-vien/luu", methods=["POST"])
+@login_required
+@role_required(VaiTro.QUAN_TRI_VIEN)
+def qtv_luu_nhan_vien():
+    nv_id = request.form.get("id")
+    ho_ten = request.form.get("ho_ten", "")
+    tai_khoan = request.form.get("tai_khoan", "")
+    mat_khau = request.form.get("mat_khau", "")
+    vai_tro = request.form.get("vai_tro", "")
+
+    err_msg = dao.luu_nhan_vien(nv_id, ho_ten, tai_khoan, mat_khau, vai_tro)
+    if err_msg:
+        return redirect(url_for("qtv_nhan_vien", err_msg=err_msg))
+    return redirect(url_for("qtv_nhan_vien", msg="Đã lưu tài khoản nhân viên!"))
+
+
+@app.route("/quan-tri/nhan-vien/xoa/<int:nv_id>", methods=["POST"])
+@login_required
+@role_required(VaiTro.QUAN_TRI_VIEN)
+def qtv_xoa_nhan_vien(nv_id):
+    err_msg = dao.xoa_nhan_vien(nv_id, current_user.id)
+    if err_msg:
+        return redirect(url_for("qtv_nhan_vien", err_msg=err_msg))
+    return redirect(url_for("qtv_nhan_vien", msg="Đã xóa tài khoản nhân viên."))
+
 
 if __name__ == "__main__":
     app.run(debug=True)

@@ -3,8 +3,12 @@ import re
 import cloudinary.uploader
 from datetime import datetime, time, timedelta
 from spaapp import db
-from spaapp.models import (NguoiDung, KhachHang, KyThuatVien, DichVu, DatLich, ThongBao, QuyDinh, TrangThaiLich
-, PhieuDichVu, ChinhSachGiamGia, HoaDon, ChiTietHoaDon, TrangThaiTT, PhuongThuc, VaiTro)
+from sqlalchemy import func, extract
+from spaapp.models import (
+                                NguoiDung, KhachHang, LeTan, KyThuatVien, ThuNgan, QuanTriVien, QuanLy,
+                                DichVu, DatLich, ThongBao, QuyDinh, TrangThaiLich,
+                                PhieuDichVu, ChinhSachGiamGia, HoaDon, ChiTietHoaDon, TrangThaiTT, PhuongThuc, VaiTro
+                            )
 
 
 def hash_md5(password):
@@ -775,3 +779,136 @@ def xoa_dich_vu(dv_id):
     db.session.delete(dv)
     db.session.commit()
     return None
+
+# --- CHẶNG 7: QUẢN TRỊ VIÊN (NHÂN VIÊN & BÁO CÁO THỐNG KÊ) ---
+def load_nhan_vien(vai_tro=None, kw=None):
+    query = NguoiDung.query.filter(NguoiDung.vai_tro != VaiTro.KHACH_HANG)
+
+    if vai_tro and vai_tro in VaiTro.__members__ and vai_tro != "KHACH_HANG":
+        query = query.filter(NguoiDung.vai_tro == VaiTro[vai_tro])
+
+    if kw:
+        kw = kw.strip()
+        query = query.filter(
+            NguoiDung.ho_ten.contains(kw) | NguoiDung.tai_khoan.contains(kw)
+        )
+
+    return query.order_by(NguoiDung.id.asc()).all()
+
+
+def get_nhan_vien_by_id(nv_id):
+    nv = NguoiDung.query.get(nv_id)
+    if nv and nv.vai_tro != VaiTro.KHACH_HANG:
+        return nv
+    return None
+
+
+def luu_nhan_vien(nv_id, ho_ten, tai_khoan, mat_khau, vai_tro_str):
+    ho_ten = ho_ten.strip()
+    tai_khoan = tai_khoan.strip()
+
+    if not ho_ten:
+        return "Vui lòng nhập họ tên nhân viên."
+
+    # Trường hợp sửa nhân viên
+    if nv_id:
+        nv = get_nhan_vien_by_id(int(nv_id))
+        if not nv:
+            return "Không tìm thấy tài khoản nhân viên."
+
+        nv.ho_ten = ho_ten
+        if mat_khau:
+            if len(mat_khau) < 6:
+                return "Mật khẩu mới phải có ít nhất 6 ký tự."
+            nv.mat_khau = hash_md5(mat_khau)
+
+        db.session.commit()
+        return None
+
+    # Trường hợp thêm nhân viên mới
+    if not tai_khoan or " " in tai_khoan or len(tai_khoan) < 4:
+        return "Tên đăng nhập phải từ 4 ký tự và không chứa khoảng trắng."
+    if NguoiDung.query.filter_by(tai_khoan=tai_khoan).first():
+        return "Tên đăng nhập đã tồn tại."
+    if not mat_khau or len(mat_khau) < 6:
+        return "Mật khẩu phải có ít nhất 6 ký tự."
+
+    lop_nv = {
+        "LE_TAN": LeTan,
+        "KY_THUAT_VIEN": KyThuatVien,
+        "THU_NGAN": ThuNgan,
+        "QUAN_TRI_VIEN": QuanTriVien,
+        "QUAN_LY": QuanLy,
+    }
+    cls = lop_nv.get(vai_tro_str)
+    if not cls:
+        return "Vai trò nhân viên không hợp lệ."
+
+    # Ràng buộc chỉ có duy nhất 1 Quản lý Spa
+    if vai_tro_str == "QUAN_LY" and QuanLy.query.first():
+        return "Hệ thống chỉ cho phép duy nhất 1 tài khoản Quản lý Spa."
+
+    nv = cls(ho_ten=ho_ten, tai_khoan=tai_khoan, mat_khau=hash_md5(mat_khau))
+    db.session.add(nv)
+    db.session.commit()
+    return None
+
+
+def xoa_nhan_vien(nv_id, current_user_id):
+    nv = get_nhan_vien_by_id(nv_id)
+    if not nv:
+        return "Không tìm thấy tài khoản nhân viên."
+    if nv.id == current_user_id:
+        return "Không thể tự xóa tài khoản đang đăng nhập."
+    if nv.vai_tro == VaiTro.QUAN_LY:
+        return "Không thể xóa tài khoản Quản lý Spa."
+
+    # Kiểm tra nhân viên đã phát sinh dữ liệu lịch đặt hoặc hóa đơn chưa
+    co_lich = DatLich.query.filter(
+        (DatLich.le_tan_id == nv.id) | (DatLich.ky_thuat_vien_id == nv.id)
+    ).first()
+    co_hd = HoaDon.query.filter_by(thu_ngan_id=nv.id).first()
+    if co_lich or co_hd:
+        return "Không thể xóa vì nhân viên này đã có dữ liệu lịch đặt hoặc hóa đơn liên quan."
+
+    db.session.delete(nv)
+    db.session.commit()
+    return None
+
+
+def thong_ke_doanh_thu_thang(nam):
+    return db.session.query(
+        extract("month", HoaDon.ngay_thanh_toan).label("thang"),
+        func.count(HoaDon.id).label("so_hoa_don"),
+        func.sum(HoaDon.tong_tien).label("doanh_thu")
+    ).filter(
+        HoaDon.trang_thai == TrangThaiTT.DA_THANH_TOAN,
+        extract("year", HoaDon.ngay_thanh_toan) == nam
+    ).group_by(
+        extract("month", HoaDon.ngay_thanh_toan)
+    ).order_by(
+        extract("month", HoaDon.ngay_thanh_toan)
+    ).all()
+
+
+def thong_ke_dich_vu(nam, thang=None):
+    query = db.session.query(
+        DichVu.ma_dich_vu,
+        DichVu.ten_dich_vu,
+        func.count(ChiTietHoaDon.id).label("so_luot"),
+        func.sum(PhieuDichVu.gia - ChiTietHoaDon.giam_gia + ChiTietHoaDon.vat).label("doanh_thu")
+    ).join(DatLich, DatLich.dich_vu_id == DichVu.id) \
+     .join(PhieuDichVu, PhieuDichVu.dat_lich_id == DatLich.id) \
+     .join(ChiTietHoaDon, ChiTietHoaDon.phieu_dich_vu_id == PhieuDichVu.id) \
+     .join(HoaDon, HoaDon.id == ChiTietHoaDon.hoa_don_id) \
+     .filter(
+         HoaDon.trang_thai == TrangThaiTT.DA_THANH_TOAN,
+         extract("year", HoaDon.ngay_thanh_toan) == nam
+     )
+
+    if thang:
+        query = query.filter(extract("month", HoaDon.ngay_thanh_toan) == thang)
+
+    return query.group_by(
+        DichVu.id, DichVu.ma_dich_vu, DichVu.ten_dich_vu
+    ).order_by(func.count(ChiTietHoaDon.id).desc()).all()

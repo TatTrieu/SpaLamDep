@@ -1,0 +1,134 @@
+{% extends 'layout/base.html' %}
+
+{% block content %}
+{% set ten_vai_tro = {
+    'LE_TAN': 'Lễ tân',
+    'KY_THUAT_VIEN': 'Kỹ thuật viên',
+    'THU_NGAN': 'Thu ngân',
+    'QUAN_TRI_VIEN': 'Quản trị viên',
+    'QUAN_LY': 'Quản lý Spa'
+} %}
+
+{% if msg %}
+<div class="alert alert-success">{{ msg }}</div>
+{% endif %}
+{% if err_msg %}
+<div class="alert alert-danger">{{ err_msg }}</div>
+{% endif %}
+
+<!-- Form thêm / sửa nhân viên -->
+<div class="card mb-3">
+    <div class="card-body">
+        <h5 class="text-spa mb-3">
+            {% if nv_sua %}Sửa nhân viên: {{ nv_sua.ho_ten }}{% else %}Thêm tài khoản nhân viên{% endif %}
+        </h5>
+
+        <form method="post" action="{{ url_for('qtv_luu_nhan_vien') }}" class="row g-2">
+            {% if nv_sua %}
+                <input type="hidden" name="id" value="{{ nv_sua.id }}">
+            {% endif %}
+
+            <div class="col-md-3">
+                <label class="form-label">Họ và tên</label>
+                <input type="text" name="ho_ten" class="form-control" placeholder="Nguyễn Văn A"
+                       value="{% if nv_sua %}{{ nv_sua.ho_ten }}{% endif %}" required>
+            </div>
+
+            <div class="col-md-2">
+                <label class="form-label">Tên đăng nhập</label>
+                <input type="text" name="tai_khoan" class="form-control" placeholder="letan02"
+                       value="{% if nv_sua %}{{ nv_sua.tai_khoan }}{% endif %}"
+                       {% if nv_sua %}readonly{% else %}required{% endif %}>
+            </div>
+
+            <div class="col-md-2">
+                <label class="form-label">
+                    {% if nv_sua %}Mật khẩu mới{% else %}Mật khẩu{% endif %}
+                </label>
+                <input type="password" name="mat_khau" class="form-control"
+                       placeholder="{% if nv_sua %}Để trống nếu giữ cũ{% else %}Tối thiểu 6 ký tự{% endif %}"
+                       {% if not nv_sua %}required{% endif %}>
+            </div>
+
+            <div class="col-md-3">
+                <label class="form-label">Vai trò</label>
+                {% if nv_sua %}
+                    <input type="text" class="form-control" value="{{ ten_vai_tro[nv_sua.vai_tro.name] }}" readonly>
+                    <input type="hidden" name="vai_tro" value="{{ nv_sua.vai_tro.name }}">
+                {% else %}
+                    <select name="vai_tro" class="form-select" required>
+                        <option value="LE_TAN">Lễ tân</option>
+                        <option value="KY_THUAT_VIEN">Kỹ thuật viên</option>
+                        <option value="THU_NGAN">Thu ngân</option>
+                        <option value="QUAN_TRI_VIEN">Quản trị viên</option>
+                        <option value="QUAN_LY">Quản lý Spa</option>
+                    </select>
+                {% endif %}
+            </div>
+
+            <div class="col-md-2 d-flex align-items-end gap-1">
+                <button type="submit" class="btn btn-spa">
+                    {% if nv_sua %}Cập nhật{% else %}Thêm{% endif %}
+                </button>
+                {% if nv_sua %}
+                    <a href="{{ url_for('qtv_nhan_vien') }}" class="btn btn-secondary">Hủy</a>
+                {% endif %}
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Bộ lọc & danh sách nhân viên -->
+<div class="card">
+    <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+            <h5 class="text-spa mb-0">Danh sách nhân viên</h5>
+
+            <form method="get" action="{{ url_for('qtv_nhan_vien') }}" class="d-flex gap-2">
+                <select name="vai_tro" class="form-select form-select-sm">
+                    <option value="">-- Tất cả vai trò --</option>
+                    {% for ma, ten in ten_vai_tro.items() %}
+                    <option value="{{ ma }}" {% if vai_tro == ma %}selected{% endif %}>{{ ten }}</option>
+                    {% endfor %}
+                </select>
+                <input type="text" name="kw" value="{{ kw }}" class="form-control form-control-sm" placeholder="Tìm tên hoặc tài khoản...">
+                <button type="submit" class="btn btn-spa btn-sm">Lọc</button>
+                <a href="{{ url_for('qtv_nhan_vien') }}" class="btn btn-secondary btn-sm">Xóa</a>
+            </form>
+        </div>
+
+        <table class="table table-bordered align-middle">
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>Họ tên</th>
+                    <th>Tài khoản</th>
+                    <th>Vai trò</th>
+                    <th>Thao tác</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for nv in ds_nhan_vien %}
+                <tr>
+                    <td>{{ nv.id }}</td>
+                    <td><b>{{ nv.ho_ten }}</b></td>
+                    <td>{{ nv.tai_khoan }}</td>
+                    <td><span class="badge bg-blush">{{ ten_vai_tro[nv.vai_tro.name] }}</span></td>
+                    <td class="d-flex gap-1">
+                        <a href="{{ url_for('qtv_nhan_vien', edit_id=nv.id) }}" class="btn btn-secondary btn-sm">Sửa</a>
+                        {% if nv.id != current_user.id and nv.vai_tro.name != 'QUAN_LY' %}
+                        <form method="post" action="{{ url_for('qtv_xoa_nhan_vien', nv_id=nv.id) }}">
+                            <button type="submit" class="btn btn-danger btn-sm"
+                                    onclick="return confirm('Xóa tài khoản {{ nv.tai_khoan }}?')">Xóa</button>
+                        </form>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="5" class="text-center">Không có nhân viên nào.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
