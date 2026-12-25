@@ -100,8 +100,14 @@ def get_quy_dinh():
     return QuyDinh.query.first()
 
 
-def load_dich_vu():
-    return DichVu.query.all()
+def load_dich_vu(kw=None):
+    query = DichVu.query
+    if kw:
+        kw = kw.strip()
+        query = query.filter(
+            DichVu.ten_dich_vu.contains(kw) | DichVu.ma_dich_vu.contains(kw)
+        )
+    return query.order_by(DichVu.id.asc()).all()
 
 
 def load_ktv():
@@ -626,5 +632,146 @@ def doi_mat_khau(user_id, mat_khau_cu, mat_khau_moi, nhap_lai):
         return "Mật khẩu nhập lại không khớp."
 
     user.mat_khau = hashlib.md5(mat_khau_moi.encode("utf-8")).hexdigest()
+    db.session.commit()
+    return None
+
+# --- CHẶNG 6: QUẢN LÝ SPA (QUY ĐỊNH, GIẢM GIÁ, DỊCH VỤ) ---
+def cap_nhat_quy_dinh(muc_vat_str, gioi_han_str, giam_toi_da_str, mo_cua_str, dong_cua_str):
+    qd = get_quy_dinh()
+    if not qd:
+        return "Không tìm thấy bảng quy định."
+
+    try:
+        muc_vat = float(muc_vat_str)
+        gioi_han = int(gioi_han_str)
+        giam_toi_da = float(giam_toi_da_str)
+    except ValueError:
+        return "VAT, giới hạn khách và giảm giá tối đa phải là số hợp lệ."
+
+    if muc_vat < 0 or muc_vat > 100:
+        return "Mức VAT phải từ 0% đến 100%."
+    if gioi_han < 1:
+        return "Giới hạn khách/ngày của KTV phải lớn hơn hoặc bằng 1."
+    if giam_toi_da < 0 or giam_toi_da > 100:
+        return "Mức giảm giá tối đa phải từ 0% đến 100%."
+
+    try:
+        gio_mo = datetime.strptime(mo_cua_str.strip(), "%H:%M").time()
+        gio_dong = datetime.strptime(dong_cua_str.strip(), "%H:%M").time()
+    except ValueError:
+        return "Giờ mở/đóng cửa phải đúng định dạng 24h (VD: 08:00, 20:00)."
+
+    if gio_mo >= gio_dong:
+        return "Giờ mở cửa phải nhỏ hơn giờ đóng cửa."
+
+    qd.muc_vat = muc_vat
+    qd.gioi_han_khach_ngay = gioi_han
+    qd.giam_gia_toi_da = giam_toi_da
+    qd.gio_mo_cua = gio_mo
+    qd.gio_dong_cua = gio_dong
+    db.session.commit()
+    return None
+
+
+def get_giam_gia_by_id(gg_id):
+    return ChinhSachGiamGia.query.get(gg_id)
+
+
+def luu_giam_gia(gg_id, ten, phan_tram_str):
+    ten = ten.strip()
+    if not ten:
+        return "Vui lòng nhập tên chính sách giảm giá."
+
+    try:
+        phan_tram = float(phan_tram_str)
+    except ValueError:
+        return "Phần trăm giảm giá phải là số."
+
+    qd = get_quy_dinh()
+    if phan_tram < 0 or phan_tram > qd.giam_gia_toi_da:
+        return f"Phần trăm giảm giá phải từ 0% đến tối đa {qd.giam_gia_toi_da}%."
+
+    if gg_id:
+        gg = ChinhSachGiamGia.query.get(int(gg_id))
+        if not gg:
+            return "Không tìm thấy chính sách giảm giá."
+        gg.ten = ten
+        gg.phan_tram = phan_tram
+    else:
+        gg = ChinhSachGiamGia(ten=ten, phan_tram=phan_tram)
+        db.session.add(gg)
+
+    db.session.commit()
+    return None
+
+
+def xoa_giam_gia(gg_id):
+    gg = ChinhSachGiamGia.query.get(gg_id)
+    if not gg:
+        return "Không tìm thấy chính sách giảm giá."
+
+    da_dung = ChiTietHoaDon.query.filter_by(chinh_sach_giam_gia_id=gg.id).first()
+    if da_dung:
+        return "Không thể xóa vì chính sách này đã áp dụng trên hóa đơn."
+
+    db.session.delete(gg)
+    db.session.commit()
+    return None
+
+
+def get_dich_vu_by_id(dv_id):
+    return DichVu.query.get(dv_id)
+
+
+def luu_dich_vu(dv_id, ma_dv, ten_dv, thoi_luong_str, gia_str):
+    ma_dv = ma_dv.strip().upper()
+    ten_dv = ten_dv.strip()
+
+    if not ma_dv or not ten_dv:
+        return "Vui lòng nhập đầy đủ mã và tên dịch vụ."
+
+    try:
+        thoi_luong = int(thoi_luong_str)
+        gia = float(gia_str)
+    except ValueError:
+        return "Thời lượng và giá phải là số hợp lệ."
+
+    # Kiểm tra ràng buộc C5 và giá không âm
+    if thoi_luong < 15 or thoi_luong > 120:
+        return "Thời lượng dịch vụ phải từ 15 đến 120 phút."
+    if gia < 0:
+        return "Giá dịch vụ không được âm."
+
+    # Kiểm tra trùng mã dịch vụ (C4)
+    trung = DichVu.query.filter_by(ma_dich_vu=ma_dv).first()
+    if trung and (not dv_id or trung.id != int(dv_id)):
+        return f"Mã dịch vụ {ma_dv} đã tồn tại."
+
+    if dv_id:
+        dv = DichVu.query.get(int(dv_id))
+        if not dv:
+            return "Không tìm thấy dịch vụ."
+        dv.ma_dich_vu = ma_dv
+        dv.ten_dich_vu = ten_dv
+        dv.thoi_luong = thoi_luong
+        dv.gia = gia
+    else:
+        dv = DichVu(ma_dich_vu=ma_dv, ten_dich_vu=ten_dv, thoi_luong=thoi_luong, gia=gia)
+        db.session.add(dv)
+
+    db.session.commit()
+    return None
+
+
+def xoa_dich_vu(dv_id):
+    dv = DichVu.query.get(dv_id)
+    if not dv:
+        return "Không tìm thấy dịch vụ."
+
+    da_dat = DatLich.query.filter_by(dich_vu_id=dv.id).first()
+    if da_dat:
+        return "Không thể xóa vì dịch vụ này đã có khách đặt lịch."
+
+    db.session.delete(dv)
     db.session.commit()
     return None

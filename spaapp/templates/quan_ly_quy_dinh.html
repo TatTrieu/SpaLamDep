@@ -1,0 +1,109 @@
+{% extends 'layout/base.html' %}
+
+{% block content %}
+{% if msg %}
+<div class="alert alert-success">{{ msg }}</div>
+{% endif %}
+{% if err_msg %}
+<div class="alert alert-danger">{{ err_msg }}</div>
+{% endif %}
+
+<!-- Phần 1: Quy định hệ thống -->
+<div class="card mb-3">
+    <div class="card-body">
+        <h5 class="text-spa mb-3">Quy định hệ thống</h5>
+
+        <form method="post" action="{{ url_for('quan_ly_quy_dinh') }}" class="row g-3">
+            <div class="col-md-4">
+                <label class="form-label">Mức thuế VAT (%)</label>
+                <input type="number" step="0.1" name="muc_vat" value="{{ qd.muc_vat }}" class="form-control" required>
+            </div>
+
+            <div class="col-md-4">
+                <label class="form-label">Giới hạn khách/ngày (mỗi KTV)</label>
+                <input type="number" name="gioi_han_khach_ngay" value="{{ qd.gioi_han_khach_ngay }}" min="1" class="form-control" required>
+            </div>
+
+            <div class="col-md-4">
+                <label class="form-label">Giảm giá tối đa (%)</label>
+                <input type="number" step="0.1" name="giam_gia_toi_da" value="{{ qd.giam_gia_toi_da }}" class="form-control" required>
+            </div>
+
+            <div class="col-md-4">
+                <label class="form-label">Giờ mở cửa (24h, VD: 08:00)</label>
+                <input type="text" name="gio_mo_cua" value="{{ qd.gio_mo_cua.strftime('%H:%M') }}" class="form-control" required>
+            </div>
+
+            <div class="col-md-4">
+                <label class="form-label">Giờ đóng cửa (24h, VD: 20:00)</label>
+                <input type="text" name="gio_dong_cua" value="{{ qd.gio_dong_cua.strftime('%H:%M') }}" class="form-control" required>
+            </div>
+
+            <div class="col-md-4 d-flex align-items-end">
+                <button type="submit" class="btn btn-spa">Lưu quy định</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Phần 2: Chính sách giảm giá -->
+<div class="card">
+    <div class="card-body">
+        <h5 class="text-spa mb-3">Chính sách giảm giá</h5>
+
+        <form method="post" action="{{ url_for('quan_ly_luu_giam_gia') }}" class="row g-2 mb-3">
+            {% if gg_sua %}
+                <input type="hidden" name="id" value="{{ gg_sua.id }}">
+            {% endif %}
+
+            <div class="col-md-5">
+                <input type="text" name="ten" class="form-control" placeholder="Tên chính sách giảm giá..."
+                       value="{% if gg_sua %}{{ gg_sua.ten }}{% endif %}" required>
+            </div>
+
+            <div class="col-md-3">
+                <input type="number" step="0.1" name="phan_tram" class="form-control" placeholder="Phần trăm (%)"
+                       value="{% if gg_sua %}{{ gg_sua.phan_tram }}{% endif %}" required>
+            </div>
+
+            <div class="col-md-4">
+                <button type="submit" class="btn btn-spa">
+                    {% if gg_sua %}Cập nhật{% else %}+ Thêm chính sách{% endif %}
+                </button>
+                {% if gg_sua %}
+                    <a href="{{ url_for('quan_ly_quy_dinh') }}" class="btn btn-secondary">Hủy</a>
+                {% endif %}
+            </div>
+        </form>
+
+        <table class="table table-bordered">
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>Tên chính sách</th>
+                    <th>Mức giảm</th>
+                    <th>Thao tác</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for gg in ds_giam_gia %}
+                <tr>
+                    <td>{{ gg.id }}</td>
+                    <td>{{ gg.ten }}</td>
+                    <td><b>{{ gg.phan_tram }}%</b></td>
+                    <td class="d-flex gap-1">
+                        <a href="{{ url_for('quan_ly_quy_dinh', edit_gg_id=gg.id) }}" class="btn btn-secondary btn-sm">Sửa</a>
+                        <form method="post" action="{{ url_for('quan_ly_xoa_giam_gia', gg_id=gg.id) }}">
+                            <button type="submit" class="btn btn-danger btn-sm"
+                                    onclick="return confirm('Xóa chính sách {{ gg.ten }}?')">Xóa</button>
+                        </form>
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="4" class="text-center">Chưa có chính sách giảm giá nào.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

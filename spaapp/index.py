@@ -343,20 +343,6 @@ def qtv_nhan_vien():
     return render_template("index.html", page_name="Quản lý tài khoản nhân viên")
 
 
-@app.route("/quan-ly/quy-dinh")
-@login_required
-@role_required(VaiTro.QUAN_LY)
-def quan_ly_quy_dinh():
-    return render_template("index.html", page_name="Quy định hệ thống")
-
-
-@app.route("/quan-ly/dich-vu")
-@login_required
-@role_required(VaiTro.QUAN_LY)
-def quan_ly_dich_vu():
-    return render_template("index.html", page_name="Quản lý dịch vụ")
-
-
 @app.errorhandler(403)
 def forbidden(e):
     return "<h3>403 - Không có quyền truy cập</h3><a href='/'>Quay về trang của bạn</a>", 403
@@ -429,6 +415,107 @@ def thu_ngan_chi_tiet_hoa_don(hd_id):
         err_msg=err_msg,
         hd=hd
     )
+
+# --- QUẢN LÝ SPA: QUY ĐỊNH, GIẢM GIÁ & DỊCH VỤ ---
+@app.route("/quan-ly/quy-dinh", methods=["GET", "POST"])
+@login_required
+@role_required(VaiTro.QUAN_LY)
+def quan_ly_quy_dinh():
+    err_msg = request.args.get("err_msg")
+    msg = request.args.get("msg")
+
+    if request.method == "POST":
+        err_msg = dao.cap_nhat_quy_dinh(
+            request.form.get("muc_vat", ""),
+            request.form.get("gioi_han_khach_ngay", ""),
+            request.form.get("giam_gia_toi_da", ""),
+            request.form.get("gio_mo_cua", ""),
+            request.form.get("gio_dong_cua", "")
+        )
+        if not err_msg:
+            return redirect(url_for("quan_ly_quy_dinh", msg="Cập nhật quy định hệ thống thành công!"))
+
+    edit_gg_id = request.args.get("edit_gg_id")
+    gg_sua = dao.get_giam_gia_by_id(int(edit_gg_id)) if edit_gg_id else None
+
+    return render_template(
+        "quan_ly_quy_dinh.html",
+        page_name="Quy định & Giảm giá",
+        msg=msg,
+        err_msg=err_msg,
+        qd=dao.get_quy_dinh(),
+        ds_giam_gia=dao.load_giam_gia(),
+        gg_sua=gg_sua
+    )
+
+
+@app.route("/quan-ly/giam-gia/luu", methods=["POST"])
+@login_required
+@role_required(VaiTro.QUAN_LY)
+def quan_ly_luu_giam_gia():
+    gg_id = request.form.get("id")
+    ten = request.form.get("ten", "")
+    phan_tram = request.form.get("phan_tram", "")
+
+    err_msg = dao.luu_giam_gia(gg_id, ten, phan_tram)
+    if err_msg:
+        return redirect(url_for("quan_ly_quy_dinh", err_msg=err_msg))
+    return redirect(url_for("quan_ly_quy_dinh", msg="Đã lưu chính sách giảm giá!"))
+
+
+@app.route("/quan-ly/giam-gia/xoa/<int:gg_id>", methods=["POST"])
+@login_required
+@role_required(VaiTro.QUAN_LY)
+def quan_ly_xoa_giam_gia(gg_id):
+    err_msg = dao.xoa_giam_gia(gg_id)
+    if err_msg:
+        return redirect(url_for("quan_ly_quy_dinh", err_msg=err_msg))
+    return redirect(url_for("quan_ly_quy_dinh", msg="Đã xóa chính sách giảm giá."))
+
+
+@app.route("/quan-ly/dich-vu")
+@login_required
+@role_required(VaiTro.QUAN_LY)
+def quan_ly_dich_vu():
+    kw = request.args.get("kw", "")
+    edit_id = request.args.get("edit_id")
+    dv_sua = dao.get_dich_vu_by_id(int(edit_id)) if edit_id else None
+
+    return render_template(
+        "quan_ly_dich_vu.html",
+        page_name="Quản lý dịch vụ",
+        msg=request.args.get("msg"),
+        err_msg=request.args.get("err_msg"),
+        kw=kw,
+        ds_dich_vu=dao.load_dich_vu(kw),
+        dv_sua=dv_sua
+    )
+
+
+@app.route("/quan-ly/dich-vu/luu", methods=["POST"])
+@login_required
+@role_required(VaiTro.QUAN_LY)
+def quan_ly_luu_dich_vu():
+    dv_id = request.form.get("id")
+    ma_dv = request.form.get("ma_dich_vu", "")
+    ten_dv = request.form.get("ten_dich_vu", "")
+    thoi_luong = request.form.get("thoi_luong", "")
+    gia = request.form.get("gia", "")
+
+    err_msg = dao.luu_dich_vu(dv_id, ma_dv, ten_dv, thoi_luong, gia)
+    if err_msg:
+        return redirect(url_for("quan_ly_dich_vu", err_msg=err_msg))
+    return redirect(url_for("quan_ly_dich_vu", msg="Đã lưu dịch vụ thành công!"))
+
+
+@app.route("/quan-ly/dich-vu/xoa/<int:dv_id>", methods=["POST"])
+@login_required
+@role_required(VaiTro.QUAN_LY)
+def quan_ly_xoa_dich_vu(dv_id):
+    err_msg = dao.xoa_dich_vu(dv_id)
+    if err_msg:
+        return redirect(url_for("quan_ly_dich_vu", err_msg=err_msg))
+    return redirect(url_for("quan_ly_dich_vu", msg="Đã xóa dịch vụ."))
 
 if __name__ == "__main__":
     app.run(debug=True)

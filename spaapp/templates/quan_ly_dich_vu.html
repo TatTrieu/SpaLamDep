@@ -1,0 +1,103 @@
+{% extends 'layout/base.html' %}
+
+{% block content %}
+{% if msg %}
+<div class="alert alert-success">{{ msg }}</div>
+{% endif %}
+{% if err_msg %}
+<div class="alert alert-danger">{{ err_msg }}</div>
+{% endif %}
+
+<!-- Form thêm / sửa dịch vụ -->
+<div class="card mb-3">
+    <div class="card-body">
+        <h5 class="text-spa mb-3">
+            {% if dv_sua %}Sửa dịch vụ: {{ dv_sua.ten_dich_vu }}{% else %}Thêm dịch vụ mới{% endif %}
+        </h5>
+
+        <form method="post" action="{{ url_for('quan_ly_luu_dich_vu') }}" class="row g-2">
+            {% if dv_sua %}
+                <input type="hidden" name="id" value="{{ dv_sua.id }}">
+            {% endif %}
+
+            <div class="col-md-2">
+                <label class="form-label">Mã dịch vụ</label>
+                <input type="text" name="ma_dich_vu" class="form-control" placeholder="DV003"
+                       value="{% if dv_sua %}{{ dv_sua.ma_dich_vu }}{% endif %}" required>
+            </div>
+
+            <div class="col-md-4">
+                <label class="form-label">Tên dịch vụ</label>
+                <input type="text" name="ten_dich_vu" class="form-control" placeholder="Chăm sóc da mặt..."
+                       value="{% if dv_sua %}{{ dv_sua.ten_dich_vu }}{% endif %}" required>
+            </div>
+
+            <div class="col-md-2">
+                <label class="form-label">Thời lượng (15-120p)</label>
+                <input type="number" name="thoi_luong" min="15" max="120" class="form-control"
+                       value="{% if dv_sua %}{{ dv_sua.thoi_luong }}{% endif %}" required>
+            </div>
+
+            <div class="col-md-2">
+                <label class="form-label">Giá (VNĐ)</label>
+                <input type="number" name="gia" min="0" class="form-control"
+                       value="{% if dv_sua %}{{ dv_sua.gia|int }}{% endif %}" required>
+            </div>
+
+            <div class="col-md-2 d-flex align-items-end gap-1">
+                <button type="submit" class="btn btn-spa">
+                    {% if dv_sua %}Cập nhật{% else %}Thêm{% endif %}
+                </button>
+                {% if dv_sua %}
+                    <a href="{{ url_for('quan_ly_dich_vu') }}" class="btn btn-secondary">Hủy</a>
+                {% endif %}
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Tìm kiếm & danh sách dịch vụ -->
+<div class="card">
+    <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h5 class="text-spa mb-0">Danh sách dịch vụ</h5>
+            <form method="get" action="{{ url_for('quan_ly_dich_vu') }}" class="d-flex gap-2">
+                <input type="text" name="kw" value="{{ kw }}" class="form-control form-control-sm" placeholder="Tìm mã hoặc tên...">
+                <button type="submit" class="btn btn-spa btn-sm">Tìm</button>
+                <a href="{{ url_for('quan_ly_dich_vu') }}" class="btn btn-secondary btn-sm">Xóa lọc</a>
+            </form>
+        </div>
+
+        <table class="table table-bordered">
+            <thead>
+                <tr>
+                    <th>Mã DV</th>
+                    <th>Tên dịch vụ</th>
+                    <th>Thời lượng</th>
+                    <th>Giá</th>
+                    <th>Thao tác</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for dv in ds_dich_vu %}
+                <tr>
+                    <td><b>{{ dv.ma_dich_vu }}</b></td>
+                    <td>{{ dv.ten_dich_vu }}</td>
+                    <td>{{ dv.thoi_luong }} phút</td>
+                    <td>{{ "{:,.0f}".format(dv.gia) }}đ</td>
+                    <td class="d-flex gap-1">
+                        <a href="{{ url_for('quan_ly_dich_vu', edit_id=dv.id) }}" class="btn btn-secondary btn-sm">Sửa</a>
+                        <form method="post" action="{{ url_for('quan_ly_xoa_dich_vu', dv_id=dv.id) }}">
+                            <button type="submit" class="btn btn-danger btn-sm"
+                                    onclick="return confirm('Xóa dịch vụ {{ dv.ten_dich_vu }}?')">Xóa</button>
+                        </form>
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="5" class="text-center">Chưa có dịch vụ nào.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
