@@ -18,89 +18,94 @@
     <ul class="nav flex-column mt-2">
         {% if current_user.is_authenticated %}
 
-            {% if current_user.vai_tro.name == 'KHACH_HANG' %}
-            <li class="nav-item">
-                <a href="{{ url_for('khach_hang_home') }}"
-                   class="nav-link {% if request.endpoint == 'khach_hang_home' %}active{% endif %}">
-                    <i class="fa-solid fa-calendar-plus"></i> Đặt lịch & Lịch sử
-                </a>
-            </li>
-            {% endif %}
+        {% if current_user.vai_tro.name == 'KHACH_HANG' %}
+        <li class="nav-item">
+            <a href="{{ url_for('khach_hang_home') }}"
+               class="nav-link {% if request.endpoint == 'khach_hang_home' %}active{% endif %}">
+                <i class="fa-solid fa-calendar-plus"></i> Đặt lịch & Lịch sử
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link" href="{{ url_for('khach_hang_hoa_don') }}">
+                <i class="fa-solid fa-file-invoice-dollar me-2"></i>Hóa đơn của tôi
+            </a>
+        </li>
+        {% endif %}
 
-            {% if current_user.vai_tro.name == 'LE_TAN' %}
-            <li class="nav-item">
-                <a href="{{ url_for('le_tan_dat_lich') }}"
-                   class="nav-link {% if request.endpoint == 'le_tan_dat_lich' %}active{% endif %}">
-                    <i class="fa-solid fa-calendar-days"></i> Danh sách đặt lịch
-                </a>
-            </li>
-            <li class="nav-item">
-                <a href="{{ url_for('le_tan_tao_lich') }}"
-                   class="nav-link {% if request.endpoint == 'le_tan_tao_lich' %}active{% endif %}">
-                    <i class="fa-solid fa-plus-circle"></i> Tạo lịch trực tiếp
-                </a>
-            </li>
-            {% endif %}
+        {% if current_user.vai_tro.name == 'LE_TAN' %}
+        <li class="nav-item">
+            <a href="{{ url_for('le_tan_dat_lich') }}"
+               class="nav-link {% if request.endpoint == 'le_tan_dat_lich' %}active{% endif %}">
+                <i class="fa-solid fa-calendar-days"></i> Danh sách đặt lịch
+            </a>
+        </li>
+        <li class="nav-item">
+            <a href="{{ url_for('le_tan_tao_lich') }}"
+               class="nav-link {% if request.endpoint == 'le_tan_tao_lich' %}active{% endif %}">
+                <i class="fa-solid fa-plus-circle"></i> Tạo lịch trực tiếp
+            </a>
+        </li>
+        {% endif %}
 
-            {% if current_user.vai_tro.name == 'KY_THUAT_VIEN' %}
-            <li class="nav-item">
-                <a href="{{ url_for('ktv_lich_lam_viec') }}"
-                   class="nav-link {% if request.endpoint == 'ktv_lich_lam_viec' %}active{% endif %}">
-                    <i class="fa-solid fa-clipboard-list"></i> Lịch làm việc của tôi
-                </a>
-            </li>
-            {% endif %}
+        {% if current_user.vai_tro.name == 'KY_THUAT_VIEN' %}
+        <li class="nav-item">
+            <a href="{{ url_for('ktv_lich_lam_viec') }}"
+               class="nav-link {% if request.endpoint == 'ktv_lich_lam_viec' %}active{% endif %}">
+                <i class="fa-solid fa-clipboard-list"></i> Lịch làm việc của tôi
+            </a>
+        </li>
+        {% endif %}
 
-            {% if current_user.vai_tro.name == 'THU_NGAN' %}
-            <li class="nav-item">
-                <a href="{{ url_for('thu_ngan_lap_hoa_don') }}"
-                   class="nav-link {% if request.endpoint == 'thu_ngan_lap_hoa_don' %}active{% endif %}">
-                    <i class="fa-solid fa-file-invoice-dollar"></i> Lập hóa đơn
-                </a>
-            </li>
-            <li class="nav-item">
-                <a href="{{ url_for('thu_ngan_hoa_don') }}"
-                   class="nav-link {% if request.endpoint == 'thu_ngan_hoa_don' %}active{% endif %}">
-                    <i class="fa-solid fa-receipt"></i> Hóa đơn đã lập
-                </a>
-            </li>
-            {% endif %}
+        {% if current_user.vai_tro.name == 'THU_NGAN' %}
+        <li class="nav-item">
+            <a href="{{ url_for('thu_ngan_lap_hoa_don') }}"
+               class="nav-link {% if request.endpoint == 'thu_ngan_lap_hoa_don' %}active{% endif %}">
+                <i class="fa-solid fa-file-invoice-dollar"></i> Lập hóa đơn
+            </a>
+        </li>
+        <li class="nav-item">
+            <a href="{{ url_for('thu_ngan_hoa_don') }}"
+               class="nav-link {% if request.endpoint == 'thu_ngan_hoa_don' %}active{% endif %}">
+                <i class="fa-solid fa-receipt"></i> Hóa đơn đã lập
+            </a>
+        </li>
+        {% endif %}
 
-            {% if current_user.vai_tro.name == 'QUAN_TRI_VIEN' %}
-            <li class="nav-item">
-                <a href="{{ url_for('qtv_bao_cao') }}"
-                   class="nav-link {% if request.endpoint == 'qtv_bao_cao' %}active{% endif %}">
-                    <i class="fa-solid fa-chart-column"></i> Báo cáo thống kê
-                </a>
-            </li>
-            <li class="nav-item">
-                <a href="{{ url_for('qtv_nhan_vien') }}"
-                   class="nav-link {% if request.endpoint == 'qtv_nhan_vien' %}active{% endif %}">
-                    <i class="fa-solid fa-users-gear"></i> Tài khoản nhân viên
-                </a>
-            </li>
-            {% endif %}
+        {% if current_user.vai_tro.name == 'QUAN_TRI_VIEN' %}
+        <li class="nav-item">
+            <a href="{{ url_for('qtv_bao_cao') }}"
+               class="nav-link {% if request.endpoint == 'qtv_bao_cao' %}active{% endif %}">
+                <i class="fa-solid fa-chart-column"></i> Báo cáo thống kê
+            </a>
+        </li>
+        <li class="nav-item">
+            <a href="{{ url_for('qtv_nhan_vien') }}"
+               class="nav-link {% if request.endpoint == 'qtv_nhan_vien' %}active{% endif %}">
+                <i class="fa-solid fa-users-gear"></i> Tài khoản nhân viên
+            </a>
+        </li>
+        {% endif %}
 
-            {% if current_user.vai_tro.name == 'QUAN_LY' %}
-            <li class="nav-item">
-                <a href="{{ url_for('quan_ly_quy_dinh') }}"
-                   class="nav-link {% if request.endpoint == 'quan_ly_quy_dinh' %}active{% endif %}">
-                    <i class="fa-solid fa-sliders"></i> Quy định hệ thống
-                </a>
-            </li>
-            <li class="nav-item">
-                <a href="{{ url_for('quan_ly_dich_vu') }}"
-                   class="nav-link {% if request.endpoint == 'quan_ly_dich_vu' %}active{% endif %}">
-                    <i class="fa-solid fa-spa"></i> Quản lý dịch vụ
-                </a>
-            </li>
-            {% endif %}
+        {% if current_user.vai_tro.name == 'QUAN_LY' %}
+        <li class="nav-item">
+            <a href="{{ url_for('quan_ly_quy_dinh') }}"
+               class="nav-link {% if request.endpoint == 'quan_ly_quy_dinh' %}active{% endif %}">
+                <i class="fa-solid fa-sliders"></i> Quy định hệ thống
+            </a>
+        </li>
+        <li class="nav-item">
+            <a href="{{ url_for('quan_ly_dich_vu') }}"
+               class="nav-link {% if request.endpoint == 'quan_ly_dich_vu' %}active{% endif %}">
+                <i class="fa-solid fa-spa"></i> Quản lý dịch vụ
+            </a>
+        </li>
+        {% endif %}
 
-            <li class="nav-item mt-3 border-top pt-2">
-                <a href="{{ url_for('logout_view') }}" class="nav-link text-danger">
-                    <i class="fa-solid fa-right-from-bracket"></i> Đăng xuất
-                </a>
-            </li>
+        <li class="nav-item mt-3 border-top pt-2">
+            <a href="{{ url_for('logout_view') }}" class="nav-link text-danger">
+                <i class="fa-solid fa-right-from-bracket"></i> Đăng xuất
+            </a>
+        </li>
 
         {% endif %}
     </ul>

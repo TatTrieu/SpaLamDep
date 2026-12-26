@@ -1,0 +1,82 @@
+{% extends 'layout/base.html' %}
+
+{% block content %}
+<div class="card mb-3">
+    <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h5 class="text-spa mb-0">Thông tin hóa đơn #{{ hd.id }}</h5>
+            {% if hd.trang_thai.name == 'DA_THANH_TOAN' %}
+                <span class="badge bg-success">Đã thanh toán</span>
+            {% else %}
+                <span class="badge bg-warning text-dark">Chưa thanh toán</span>
+            {% endif %}
+        </div>
+
+        <div class="row g-2">
+            <div class="col-md-6">
+                <p class="mb-1">Khách hàng: <b>{{ current_user.ho_ten }}</b></p>
+                <p class="mb-1">Ngày lập: <b>{{ hd.ngay_lap.strftime('%d/%m/%Y %H:%M') }}</b></p>
+            </div>
+            <div class="col-md-6">
+                <p class="mb-1">
+                    Phương thức:
+                    <b>
+                        {% if hd.phuong_thuc %}
+                            {{ 'Tiền mặt' if hd.phuong_thuc.name == 'TIEN_MAT' else 'Chuyển khoản' }}
+                        {% else %}
+                            Chưa thanh toán
+                        {% endif %}
+                    </b>
+                </p>
+                <p class="mb-1">
+                    Ngày thanh toán:
+                    <b>{{ hd.ngay_thanh_toan.strftime('%d/%m/%Y %H:%M') if hd.ngay_thanh_toan else '-' }}</b>
+                </p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-body">
+        <h5 class="text-spa mb-3">Chi tiết dịch vụ</h5>
+
+        <table class="table table-bordered align-middle">
+            <thead>
+                <tr>
+                    <th>Phiếu</th>
+                    <th>Dịch vụ</th>
+                    <th>Thời gian</th>
+                    <th>Giá gốc</th>
+                    <th>Giảm giá</th>
+                    <th>VAT</th>
+                    <th>Thành tiền</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for ct in hd.chi_tiet %}
+                {% set p = ct.phieu_dich_vu %}
+                {% set thanh_tien = p.gia - ct.giam_gia + ct.vat %}
+                <tr>
+                    <td>#{{ p.id }}</td>
+                    <td><b>{{ p.dat_lich.dich_vu.ten_dich_vu }}</b></td>
+                    <td>{{ p.dat_lich.thoi_gian.strftime('%d/%m/%Y %H:%M') }}</td>
+                    <td>{{ "{:,.0f}".format(p.gia) }}đ</td>
+                    <td>-{{ "{:,.0f}".format(ct.giam_gia) }}đ</td>
+                    <td>{{ "{:,.0f}".format(ct.vat) }}đ</td>
+                    <td><b>{{ "{:,.0f}".format(thanh_tien) }}đ</b></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+            <tfoot>
+                <tr>
+                    <td colspan="6" class="text-end"><b>Tổng thanh toán:</b></td>
+                    <td><b class="text-spa">{{ "{:,.0f}".format(hd.tong_tien or 0) }}đ</b></td>
+                </tr>
+            </tfoot>
+        </table>
+
+        <a href="{{ url_for('khach_hang_hoa_don') }}" class="btn btn-secondary">Quay lại danh sách</a>
+    </div>
+</div>
+{% endblock %}

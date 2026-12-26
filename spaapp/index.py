@@ -668,6 +668,34 @@ def qtv_xoa_nhan_vien(nv_id):
         return redirect(url_for("qtv_nhan_vien", err_msg=err_msg))
     return redirect(url_for("qtv_nhan_vien", msg="Đã xóa tài khoản nhân viên."))
 
+@app.route("/khach-hang/hoa-don")
+@login_required
+@role_required(VaiTro.KHACH_HANG)
+def khach_hang_hoa_don():
+    trang_thai = request.args.get("trang_thai", "")
+
+    return render_template(
+        "khach_hang_hoa_don.html",
+        page_name="Hóa đơn của tôi",
+        err_msg=request.args.get("err_msg"),
+        trang_thai=trang_thai,
+        ds_hoa_don=dao.load_hoa_don_khach(current_user.id, trang_thai)
+    )
+
+
+@app.route("/khach-hang/hoa-don/<int:hd_id>")
+@login_required
+@role_required(VaiTro.KHACH_HANG)
+def khach_hang_chi_tiet_hoa_don(hd_id):
+    hd = dao.get_hoa_don_by_id(hd_id)
+    if not hd or hd.khach_hang_id != current_user.id:
+        return redirect(url_for("khach_hang_hoa_don", err_msg="Không tìm thấy hóa đơn."))
+
+    return render_template(
+        "khach_hang_chi_tiet_hoa_don.html",
+        page_name=f"Chi tiết hóa đơn #{hd.id}",
+        hd=hd
+    )
 
 if __name__ == "__main__":
     app.run(debug=True)

@@ -615,6 +615,15 @@ def load_hoa_don(trang_thai=None, kw=None):
 
     return query.order_by(HoaDon.ngay_lap.desc()).all()
 
+def load_hoa_don_khach(khach_hang_id, trang_thai=None):
+    query = HoaDon.query.filter_by(khach_hang_id=khach_hang_id)
+
+    if trang_thai == "CHUA_THANH_TOAN":
+        query = query.filter(HoaDon.trang_thai == TrangThaiTT.CHUA_THANH_TOAN)
+    elif trang_thai == "DA_THANH_TOAN":
+        query = query.filter(HoaDon.trang_thai == TrangThaiTT.DA_THANH_TOAN)
+
+    return query.order_by(HoaDon.ngay_lap.desc()).all()
 
 def get_hoa_don_by_id(hd_id):
     return HoaDon.query.get(hd_id)
