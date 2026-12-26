@@ -1,0 +1,82 @@
+{% extends 'layout/base.html' %}
+
+{% block content %}
+{% if err_msg %}
+<div class="alert alert-danger">{{ err_msg }}</div>
+{% endif %}
+
+<!-- Thông tin lịch hiện tại -->
+<div class="card mb-3">
+    <div class="card-body">
+        <h5 class="text-spa mb-2">Thông tin lịch hiện tại (#{{ lich.id }})</h5>
+        <p class="mb-1">Khách hàng: <b>{{ lich.khach_hang.ho_ten }}</b> ({{ lich.khach_hang.so_dien_thoai }})</p>
+        <p class="mb-1">Dịch vụ: <b>{{ lich.dich_vu.ten_dich_vu }}</b> ({{ lich.thoi_luong }} phút)</p>
+        <p class="mb-1">Thời gian cũ: <b>{{ lich.thoi_gian.strftime('%d/%m/%Y %H:%M') }}</b></p>
+        <p class="mb-0">
+            Kỹ thuật viên:
+            <b>{{ lich.ky_thuat_vien.ho_ten if lich.ky_thuat_vien else 'Chưa phân công' }}</b>
+        </p>
+    </div>
+</div>
+
+<!-- Form xem giờ trống & xác nhận đổi lịch -->
+<div class="card">
+    <div class="card-body">
+        <h5 class="text-spa mb-3">Chọn lịch mới</h5>
+
+        <!-- Xem khung giờ trống theo dịch vụ & ngày mới -->
+        <form method="get" action="{{ action_url }}" class="row g-2 mb-3">
+            <div class="col-md-5">
+                <label class="form-label">Dịch vụ</label>
+                <select name="dich_vu_id" class="form-select">
+                    {% for dv in ds_dich_vu %}
+                    <option value="{{ dv.id }}" {% if dv.id|string == dich_vu_id|string %}selected{% endif %}>
+                        {{ dv.ten_dich_vu }} ({{ dv.thoi_luong }}p - {{ "{:,.0f}".format(dv.gia) }}đ)
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label">Ngày mới</label>
+                <input type="date" name="ngay" value="{{ ngay }}" min="{{ today }}" class="form-control">
+            </div>
+            <div class="col-md-3 d-flex align-items-end">
+                <button type="submit" class="btn btn-secondary w-100">Xem giờ trống</button>
+            </div>
+        </form>
+
+        <!-- Gợi ý khung giờ trống (bấm để chọn nhanh, không cần JS) -->
+        <div class="mb-3">
+            <div class="small text-muted mb-1">Khung giờ gợi ý còn trống (24h):</div>
+            {% if ds_gio_trong %}
+                <div class="d-flex flex-wrap gap-1">
+                    {% for g in ds_gio_trong %}
+                    <a href="{{ action_url }}?dich_vu_id={{ dich_vu_id }}&ngay={{ ngay }}&gio={{ g }}"
+                       class="btn btn-sm {% if gio == g %}btn-spa{% else %}btn-outline-secondary{% endif %}">
+                        {{ g }}
+                    </a>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <div class="small text-danger">Không còn khung giờ trống trong ngày này.</div>
+            {% endif %}
+        </div>
+
+        <!-- Form gửi lưu đổi lịch -->
+        <form method="post" action="{{ action_url }}" class="row g-2">
+            <input type="hidden" name="dich_vu_id" value="{{ dich_vu_id }}">
+            <input type="hidden" name="ngay" value="{{ ngay }}">
+
+            <div class="col-md-4">
+                <label class="form-label">Giờ mới (24h, VD: 14:30)</label>
+                <input type="text" name="gio" value="{{ gio }}" placeholder="HH:MM" class="form-control" required>
+            </div>
+
+            <div class="col-md-8 d-flex align-items-end gap-2">
+                <button type="submit" class="btn btn-spa">Xác nhận đổi lịch</button>
+                <a href="{{ back_url }}" class="btn btn-secondary">Quay lại</a>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

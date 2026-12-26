@@ -140,18 +140,20 @@ def kiem_tra_gio_mo_cua(thoi_gian, thoi_luong):
     return None
 
 
-def kiem_tra_khach_trung_lich(khach_hang_id, thoi_gian, thoi_luong):
+def kiem_tra_khach_trung_lich(khach_hang_id, thoi_gian, thoi_luong, bo_qua_id=None):
     dau_ngay = datetime.combine(thoi_gian.date(), time.min)
     cuoi_ngay = datetime.combine(thoi_gian.date(), time.max)
 
-    ds_lich = DatLich.query.filter(
+    query = DatLich.query.filter(
         DatLich.khach_hang_id == khach_hang_id,
         DatLich.thoi_gian >= dau_ngay,
         DatLich.thoi_gian <= cuoi_ngay,
         DatLich.trang_thai != TrangThaiLich.DA_HUY
-    ).all()
+    )
+    if bo_qua_id:
+        query = query.filter(DatLich.id != bo_qua_id)
 
-    for l in ds_lich:
+    for l in query.all():
         if co_trung_gio(thoi_gian, thoi_luong, l.thoi_gian, l.thoi_luong):
             return f"Khách đã có lịch trùng lúc {l.thoi_gian.strftime('%H:%M')}."
     return None
@@ -394,6 +396,62 @@ def huy_lich(lich_id, le_tan_id=None, khach_hang_id=None):
     if le_tan_id:
         lich.le_tan_id = le_tan_id
     tao_thong_bao(lich.id, f"Lịch {lich.dich_vu.ten_dich_vu} lúc {lich.thoi_gian.strftime('%d/%m/%Y %H:%M')} đã bị hủy.")
+    db.session.commit()
+    return None
+
+def doi_lich(lich_id, ngay_str, gio_str, dich_vu_id=None, khach_hang_id=None, le_tan_id=None):
+    lich = DatLich.query.get(lich_id)
+    if not lich:
+        return "Không tìm thấy lịch đặt."
+    if khach_hang_id and lich.khach_hang_id != khach_hang_id:
+        return "Bạn không có quyền đổi lịch này."
+    if lich.trang_thai in (TrangThaiLich.DA_HUY, TrangThaiLich.HOAN_THANH):
+        return "Không thể đổi lịch đã hủy hoặc đã hoàn thành."
+    if lich.phieu_dich_vu:
+        return "Không thể đổi lịch vì đã có phiếu dịch vụ."
+
+    if not ngay_str or not gio_str:
+        return "Vui lòng nhập đầy đủ ngày và giờ mới."
+
+    dv = DichVu.query.get(int(dich_vu_id)) if dich_vu_id else lich.dich_vu
+    if not dv:
+        return "Dịch vụ không tồn tại."
+
+    try:
+        thoi_gian_moi = datetime.strptime(f"{ngay_str.strip()} {gio_str.strip()}", "%Y-%m-%d %H:%M")
+    except ValueError:
+        return "Ngày hoặc giờ không đúng định dạng (giờ 24h, VD: 14:30)."
+
+    err = kiem_tra_gio_mo_cua(thoi_gian_moi, dv.thoi_luong)
+    if err:
+        return err
+
+    err = kiem_tra_khach_trung_lich(lich.khach_hang_id, thoi_gian_moi, dv.thoi_luong, bo_qua_id=lich.id)
+    if err:
+        return err
+
+    thoi_gian_cu = lich.thoi_gian.strftime("%d/%m/%Y %H:%M")
+    ghi_chu_ktv = ""
+
+    # Nếu lịch đã có KTV, kiểm tra KTV cũ có rảnh ở giờ mới không
+    if lich.ky_thuat_vien_id:
+        err_ktv = kiem_tra_ktv_ranh(lich.ky_thuat_vien_id, thoi_gian_moi, dv.thoi_luong, bo_qua_id=lich.id)
+        if err_ktv:
+            lich.ky_thuat_vien_id = None
+            lich.trang_thai = TrangThaiLich.CHO_XAC_NHAN
+            ghi_chu_ktv = " (KTV cũ bận ở giờ mới, chờ phân công lại)."
+
+    lich.dich_vu_id = dv.id
+    lich.thoi_luong = dv.thoi_luong
+    lich.thoi_gian = thoi_gian_moi
+    if le_tan_id:
+        lich.le_tan_id = le_tan_id
+
+    nguoi_doi = "Lễ tân" if le_tan_id else "Khách hàng"
+    tao_thong_bao(
+        lich.id,
+        f"{nguoi_doi} đã đổi lịch {dv.ten_dich_vu} từ {thoi_gian_cu} sang {thoi_gian_moi.strftime('%d/%m/%Y %H:%M')}{ghi_chu_ktv}"
+    )
     db.session.commit()
     return None
 

@@ -112,6 +112,7 @@
                             <button type="submit" class="btn btn-danger btn-sm"
                                     onclick="return confirm('Xác nhận hủy lịch #{{ l.id }}?')">Hủy</button>
                         </form>
+                        <a href="{{ url_for('le_tan_doi_lich', lich_id=l.id) }}" class="btn btn-secondary btn-sm">Đổi lịch</a>
                         {% else %}
                             -
                         {% endif %}

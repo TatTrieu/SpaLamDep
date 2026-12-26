@@ -274,6 +274,85 @@ def le_tan_tao_lich():
         ds_gio_trong=ds_gio_trong
     )
 
+@app.route("/khach-hang/doi-lich/<int:lich_id>", methods=["GET", "POST"])
+@login_required
+@role_required(VaiTro.KHACH_HANG)
+def khach_hang_doi_lich(lich_id):
+    lich = dao.get_dat_lich_by_id(lich_id)
+    if not lich or lich.khach_hang_id != current_user.id:
+        return redirect(url_for("khach_hang_home", err_msg="Không tìm thấy lịch đặt."))
+    if lich.trang_thai.name in ("DA_HUY", "HOAN_THANH") or lich.phieu_dich_vu:
+        return redirect(url_for("khach_hang_home", err_msg="Lịch này không thể đổi."))
+
+    err_msg = None
+    today = date.today().strftime("%Y-%m-%d")
+    dich_vu_id = request.args.get("dich_vu_id", str(lich.dich_vu_id))
+    ngay = request.args.get("ngay", lich.thoi_gian.strftime("%Y-%m-%d"))
+    gio = request.args.get("gio", lich.thoi_gian.strftime("%H:%M"))
+
+    if request.method == "POST":
+        dich_vu_id = request.form.get("dich_vu_id")
+        ngay = request.form.get("ngay", "")
+        gio = request.form.get("gio", "")
+
+        err_msg = dao.doi_lich(lich.id, ngay, gio, dich_vu_id=dich_vu_id, khach_hang_id=current_user.id)
+        if not err_msg:
+            return redirect(url_for("khach_hang_home", msg=f"Đã đổi lịch #{lich.id} thành công!"))
+
+    return render_template(
+        "doi_lich.html",
+        page_name=f"Đổi lịch #{lich.id}",
+        err_msg=err_msg,
+        today=today,
+        lich=lich,
+        dich_vu_id=dich_vu_id,
+        ngay=ngay,
+        gio=gio,
+        ds_dich_vu=dao.load_dich_vu(),
+        ds_gio_trong=dao.goi_y_gio_trong(dich_vu_id, ngay),
+        action_url=url_for("khach_hang_doi_lich", lich_id=lich.id),
+        back_url=url_for("khach_hang_home")
+    )
+
+@app.route("/le-tan/doi-lich/<int:lich_id>", methods=["GET", "POST"])
+@login_required
+@role_required(VaiTro.LE_TAN)
+def le_tan_doi_lich(lich_id):
+    lich = dao.get_dat_lich_by_id(lich_id)
+    if not lich:
+        return redirect(url_for("le_tan_dat_lich", err_msg="Không tìm thấy lịch đặt."))
+    if lich.trang_thai.name in ("DA_HUY", "HOAN_THANH") or lich.phieu_dich_vu:
+        return redirect(url_for("le_tan_dat_lich", err_msg="Lịch này không thể đổi."))
+
+    err_msg = None
+    today = date.today().strftime("%Y-%m-%d")
+    dich_vu_id = request.args.get("dich_vu_id", str(lich.dich_vu_id))
+    ngay = request.args.get("ngay", lich.thoi_gian.strftime("%Y-%m-%d"))
+    gio = request.args.get("gio", lich.thoi_gian.strftime("%H:%M"))
+
+    if request.method == "POST":
+        dich_vu_id = request.form.get("dich_vu_id")
+        ngay = request.form.get("ngay", "")
+        gio = request.form.get("gio", "")
+
+        err_msg = dao.doi_lich(lich.id, ngay, gio, dich_vu_id=dich_vu_id, le_tan_id=current_user.id)
+        if not err_msg:
+            return redirect(url_for("le_tan_dat_lich", msg=f"Đã đổi lịch #{lich.id} thành công!"))
+
+    return render_template(
+        "doi_lich.html",
+        page_name=f"Đổi lịch #{lich.id}",
+        err_msg=err_msg,
+        today=today,
+        lich=lich,
+        dich_vu_id=dich_vu_id,
+        ngay=ngay,
+        gio=gio,
+        ds_dich_vu=dao.load_dich_vu(),
+        ds_gio_trong=dao.goi_y_gio_trong(dich_vu_id, ngay),
+        action_url=url_for("le_tan_doi_lich", lich_id=lich.id),
+        back_url=url_for("le_tan_dat_lich")
+    )
 
 # --- KỸ THUẬT VIÊN: LỊCH LÀM VIỆC & LẬP PHIẾU DỊCH VỤ ---
 @app.route("/ktv/lich-lam-viec")
