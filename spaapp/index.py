@@ -1,11 +1,16 @@
+import csv
+import io
 from datetime import date
-from flask import render_template, request, redirect, url_for
+from flask import render_template, request, redirect, url_for, Response
 from flask_login import login_user, logout_user, login_required, current_user
 from spaapp import app, login, dao
 from spaapp.models import VaiTro
 from spaapp.decorator import anonymous_required, role_required
 
 
+# ==============================================================================
+# 1. XÁC THỰC, ĐIỀU HƯỚNG & HỒ SƠ CÁ NHÂN
+# ==============================================================================
 @login.user_loader
 def load_user(user_id):
     return dao.get_user_by_id(user_id)
@@ -98,6 +103,7 @@ def logout_view():
     logout_user()
     return redirect(url_for("login_view"))
 
+
 @app.route("/ho-so", methods=["GET", "POST"])
 @login_required
 def ho_so_view():
@@ -124,6 +130,7 @@ def ho_so_view():
         err_msg=err_msg
     )
 
+
 @app.route("/doi-mat-khau", methods=["POST"])
 @login_required
 def doi_mat_khau_view():
@@ -136,7 +143,10 @@ def doi_mat_khau_view():
         return redirect(url_for("ho_so_view", err_msg=err_msg))
     return redirect(url_for("ho_so_view", msg="Đổi mật khẩu thành công!"))
 
-# --- KHÁCH HÀNG: ĐẶT LỊCH & LỊCH SỬ ---
+
+# ==============================================================================
+# 2. KHÁCH HÀNG: ĐẶT LỊCH, ĐỔI/HỦY LỊCH & HÓA ĐƠN
+# ==============================================================================
 @app.route("/khach-hang", methods=["GET", "POST"])
 @login_required
 @role_required(VaiTro.KHACH_HANG)
@@ -158,8 +168,6 @@ def khach_hang_home():
         if not err_msg:
             return redirect(url_for("khach_hang_home", msg="Đặt lịch thành công! Vui lòng chờ xác nhận."))
 
-    ds_gio_trong = dao.goi_y_gio_trong(dich_vu_id, ngay)
-
     return render_template(
         "khach_hang.html",
         page_name="Đặt lịch & Lịch sử",
@@ -170,109 +178,11 @@ def khach_hang_home():
         ngay=ngay,
         gio=gio,
         ds_dich_vu=dao.load_dich_vu(),
-        ds_gio_trong=ds_gio_trong,
+        ds_gio_trong=dao.goi_y_gio_trong(dich_vu_id, ngay),
         ds_lich=dao.load_lich_khach(current_user.id),
         ds_thong_bao=dao.load_thong_bao(current_user.id)
     )
 
-
-@app.route("/khach-hang/huy/<int:lich_id>", methods=["POST"])
-@login_required
-@role_required(VaiTro.KHACH_HANG)
-def khach_hang_huy(lich_id):
-    err = dao.huy_lich(lich_id, khach_hang_id=current_user.id)
-    if err:
-        return redirect(url_for("khach_hang_home", err_msg=err))
-    return redirect(url_for("khach_hang_home", msg="Đã hủy lịch hẹn."))
-
-
-# --- LỄ TÂN: DANH SÁCH ĐẶT LỊCH ---
-@app.route("/le-tan/dat-lich")
-@login_required
-@role_required(VaiTro.LE_TAN)
-def le_tan_dat_lich():
-    ngay = request.args.get("ngay", "")
-    trang_thai = request.args.get("trang_thai", "")
-    kw = request.args.get("kw", "")
-
-    return render_template(
-        "le_tan_dat_lich.html",
-        page_name="Danh sách đặt lịch",
-        msg=request.args.get("msg"),
-        err_msg=request.args.get("err_msg"),
-        ngay=ngay,
-        trang_thai=trang_thai,
-        kw=kw,
-        ds_ktv=dao.load_ktv(),
-        ds_lich=dao.load_dat_lich(ngay, trang_thai, kw)
-    )
-
-
-@app.route("/le-tan/phan-cong/<int:lich_id>", methods=["POST"])
-@login_required
-@role_required(VaiTro.LE_TAN)
-def le_tan_phan_cong(lich_id):
-    ktv_id = request.form.get("ky_thuat_vien_id")
-    err = dao.phan_cong_ktv(lich_id, current_user.id, ktv_id)
-    if err:
-        return redirect(url_for("le_tan_dat_lich", err_msg=err))
-    return redirect(url_for("le_tan_dat_lich", msg="Đã xác nhận và phân công KTV."))
-
-
-@app.route("/le-tan/huy/<int:lich_id>", methods=["POST"])
-@login_required
-@role_required(VaiTro.LE_TAN)
-def le_tan_huy(lich_id):
-    err = dao.huy_lich(lich_id, le_tan_id=current_user.id)
-    if err:
-        return redirect(url_for("le_tan_dat_lich", err_msg=err))
-    return redirect(url_for("le_tan_dat_lich", msg="Đã hủy lịch đặt."))
-
-
-# --- LỄ TÂN: TẠO LỊCH TRỰC TIẾP ---
-@app.route("/le-tan/tao-lich", methods=["GET", "POST"])
-@login_required
-@role_required(VaiTro.LE_TAN)
-def le_tan_tao_lich():
-    err_msg = None
-    today = date.today().strftime("%Y-%m-%d")
-
-    ho_ten = ""
-    sdt = ""
-    dich_vu_id = request.args.get("dich_vu_id")
-    ktv_id = request.args.get("ktv_id")
-    ngay = request.args.get("ngay", today)
-    gio = ""
-
-    if request.method == "POST":
-        ho_ten = request.form.get("ho_ten", "")
-        sdt = request.form.get("so_dien_thoai", "")
-        dich_vu_id = request.form.get("dich_vu_id")
-        ktv_id = request.form.get("ktv_id")
-        ngay = request.form.get("ngay")
-        gio = request.form.get("gio")
-
-        err_msg = dao.tao_lich_truc_tiep(current_user.id, ho_ten, sdt, dich_vu_id, ngay, gio, ktv_id)
-        if not err_msg:
-            return redirect(url_for("le_tan_dat_lich", msg="Tạo lịch trực tiếp thành công!"))
-
-    ds_gio_trong = dao.goi_y_gio_trong(dich_vu_id, ngay, ktv_id)
-
-    return render_template(
-        "le_tan_tao_lich.html",
-        page_name="Tạo lịch trực tiếp",
-        err_msg=err_msg,
-        today=today,
-        ho_ten=ho_ten,
-        sdt=sdt,
-        dich_vu_id=dich_vu_id,
-        ktv_id=ktv_id,
-        ngay=ngay,
-        gio=gio,
-        ds_dich_vu=dao.load_dich_vu(),
-        ds_ktv=dao.load_ktv(),
-        ds_gio_trong=ds_gio_trong
-    )
 
 @app.route("/khach-hang/doi-lich/<int:lich_id>", methods=["GET", "POST"])
 @login_required
@@ -314,6 +224,125 @@ def khach_hang_doi_lich(lich_id):
         back_url=url_for("khach_hang_home")
     )
 
+
+@app.route("/khach-hang/huy/<int:lich_id>", methods=["POST"])
+@login_required
+@role_required(VaiTro.KHACH_HANG)
+def khach_hang_huy(lich_id):
+    err = dao.huy_lich(lich_id, khach_hang_id=current_user.id)
+    if err:
+        return redirect(url_for("khach_hang_home", err_msg=err))
+    return redirect(url_for("khach_hang_home", msg="Đã hủy lịch hẹn."))
+
+
+@app.route("/khach-hang/hoa-don")
+@login_required
+@role_required(VaiTro.KHACH_HANG)
+def khach_hang_hoa_don():
+    trang_thai = request.args.get("trang_thai", "")
+
+    return render_template(
+        "khach_hang_hoa_don.html",
+        page_name="Hóa đơn của tôi",
+        err_msg=request.args.get("err_msg"),
+        trang_thai=trang_thai,
+        ds_hoa_don=dao.load_hoa_don_khach(current_user.id, trang_thai)
+    )
+
+
+@app.route("/khach-hang/hoa-don/<int:hd_id>")
+@login_required
+@role_required(VaiTro.KHACH_HANG)
+def khach_hang_chi_tiet_hoa_don(hd_id):
+    hd = dao.get_hoa_don_by_id(hd_id)
+    if not hd or hd.khach_hang_id != current_user.id:
+        return redirect(url_for("khach_hang_hoa_don", err_msg="Không tìm thấy hóa đơn."))
+
+    return render_template(
+        "khach_hang_chi_tiet_hoa_don.html",
+        page_name=f"Chi tiết hóa đơn #{hd.id}",
+        hd=hd
+    )
+
+
+# ==============================================================================
+# 3. LỄ TÂN: QUẢN LÝ LỊCH ĐẶT, TẠO LỊCH & PHÂN CÔNG
+# ==============================================================================
+@app.route("/le-tan/dat-lich")
+@login_required
+@role_required(VaiTro.LE_TAN)
+def le_tan_dat_lich():
+    ngay = request.args.get("ngay", "")
+    trang_thai = request.args.get("trang_thai", "")
+    kw = request.args.get("kw", "")
+
+    return render_template(
+        "le_tan_dat_lich.html",
+        page_name="Danh sách đặt lịch",
+        msg=request.args.get("msg"),
+        err_msg=request.args.get("err_msg"),
+        ngay=ngay,
+        trang_thai=trang_thai,
+        kw=kw,
+        ds_ktv=dao.load_ktv(),
+        ds_lich=dao.load_dat_lich(ngay, trang_thai, kw)
+    )
+
+
+@app.route("/le-tan/tao-lich", methods=["GET", "POST"])
+@login_required
+@role_required(VaiTro.LE_TAN)
+def le_tan_tao_lich():
+    err_msg = None
+    today = date.today().strftime("%Y-%m-%d")
+
+    ho_ten = ""
+    sdt = ""
+    dich_vu_id = request.args.get("dich_vu_id")
+    ktv_id = request.args.get("ktv_id")
+    ngay = request.args.get("ngay", today)
+    gio = ""
+
+    if request.method == "POST":
+        ho_ten = request.form.get("ho_ten", "")
+        sdt = request.form.get("so_dien_thoai", "")
+        dich_vu_id = request.form.get("dich_vu_id")
+        ktv_id = request.form.get("ktv_id")
+        ngay = request.form.get("ngay")
+        gio = request.form.get("gio")
+
+        err_msg = dao.tao_lich_truc_tiep(current_user.id, ho_ten, sdt, dich_vu_id, ngay, gio, ktv_id)
+        if not err_msg:
+            return redirect(url_for("le_tan_dat_lich", msg="Tạo lịch trực tiếp thành công!"))
+
+    return render_template(
+        "le_tan_tao_lich.html",
+        page_name="Tạo lịch trực tiếp",
+        err_msg=err_msg,
+        today=today,
+        ho_ten=ho_ten,
+        sdt=sdt,
+        dich_vu_id=dich_vu_id,
+        ktv_id=ktv_id,
+        ngay=ngay,
+        gio=gio,
+        ds_dich_vu=dao.load_dich_vu(),
+        ds_ktv=dao.load_ktv(),
+        ds_gio_trong=dao.goi_y_gio_trong(dich_vu_id, ngay, ktv_id)
+    )
+
+
+@app.route("/le-tan/phan-cong/<int:lich_id>", methods=["POST"])
+@login_required
+@role_required(VaiTro.LE_TAN)
+def le_tan_phan_cong(lich_id):
+    ktv_id = request.form.get("ky_thuat_vien_id")
+    err = dao.phan_cong_ktv(lich_id, current_user.id, ktv_id)
+    if err:
+        return redirect(url_for("le_tan_dat_lich", err_msg=err))
+    return redirect(url_for("le_tan_dat_lich", msg="Đã xác nhận và phân công KTV."))
+
+
 @app.route("/le-tan/doi-lich/<int:lich_id>", methods=["GET", "POST"])
 @login_required
 @role_required(VaiTro.LE_TAN)
@@ -354,7 +383,20 @@ def le_tan_doi_lich(lich_id):
         back_url=url_for("le_tan_dat_lich")
     )
 
-# --- KỸ THUẬT VIÊN: LỊCH LÀM VIỆC & LẬP PHIẾU DỊCH VỤ ---
+
+@app.route("/le-tan/huy/<int:lich_id>", methods=["POST"])
+@login_required
+@role_required(VaiTro.LE_TAN)
+def le_tan_huy(lich_id):
+    err = dao.huy_lich(lich_id, le_tan_id=current_user.id)
+    if err:
+        return redirect(url_for("le_tan_dat_lich", err_msg=err))
+    return redirect(url_for("le_tan_dat_lich", msg="Đã hủy lịch đặt."))
+
+
+# ==============================================================================
+# 4. KỸ THUẬT VIÊN: LỊCH LÀM VIỆC & PHIẾU DỊCH VỤ
+# ==============================================================================
 @app.route("/ktv/lich-lam-viec")
 @login_required
 @role_required(VaiTro.KY_THUAT_VIEN)
@@ -409,11 +451,9 @@ def ktv_phieu_dich_vu(lich_id):
     )
 
 
-@app.errorhandler(403)
-def forbidden(e):
-    return "<h3>403 - Không có quyền truy cập</h3><a href='/'>Quay về trang của bạn</a>", 403
-
-# --- THU NGÂN: LẬP HÓA ĐƠN & THANH TOÁN ---
+# ==============================================================================
+# 5. THU NGÂN: LẬP HÓA ĐƠN & THANH TOÁN
+# ==============================================================================
 @app.route("/thu-ngan/lap-hoa-don", methods=["GET", "POST"])
 @login_required
 @role_required(VaiTro.THU_NGAN)
@@ -482,7 +522,10 @@ def thu_ngan_chi_tiet_hoa_don(hd_id):
         hd=hd
     )
 
-# --- QUẢN LÝ SPA: QUY ĐỊNH, GIẢM GIÁ & DỊCH VỤ ---
+
+# ==============================================================================
+# 6. QUẢN LÝ SPA: QUY ĐỊNH, GIẢM GIÁ & DỊCH VỤ
+# ==============================================================================
 @app.route("/quan-ly/quy-dinh", methods=["GET", "POST"])
 @login_required
 @role_required(VaiTro.QUAN_LY)
@@ -583,7 +626,10 @@ def quan_ly_xoa_dich_vu(dv_id):
         return redirect(url_for("quan_ly_dich_vu", err_msg=err_msg))
     return redirect(url_for("quan_ly_dich_vu", msg="Đã xóa dịch vụ."))
 
-# --- QUẢN TRỊ VIÊN: BÁO CÁO THỐNG KÊ & QUẢN LÝ NHÂN VIÊN ---
+
+# ==============================================================================
+# 7. QUẢN TRỊ VIÊN: BÁO CÁO THỐNG KÊ & QUẢN LÝ NHÂN VIÊN
+# ==============================================================================
 @app.route("/quan-tri/bao-cao")
 @login_required
 @role_required(VaiTro.QUAN_TRI_VIEN)
@@ -619,6 +665,60 @@ def qtv_bao_cao():
         tong_hoa_don=tong_hoa_don,
         tong_doanh_thu=tong_doanh_thu,
         tong_luot_dv=tong_luot_dv
+    )
+
+
+@app.route("/quan-tri/bao-cao/xuat")
+@login_required
+@role_required(VaiTro.QUAN_TRI_VIEN)
+def qtv_xuat_bao_cao():
+    nam_hien_tai = date.today().year
+    try:
+        nam = int(request.args.get("nam", nam_hien_tai))
+    except ValueError:
+        nam = nam_hien_tai
+
+    thang_str = request.args.get("thang", "")
+    thang = int(thang_str) if thang_str.isdigit() and 1 <= int(thang_str) <= 12 else None
+
+    tk_thang = dao.thong_ke_doanh_thu_thang(nam)
+    tk_dich_vu = dao.thong_ke_dich_vu(nam, thang)
+
+    output = io.StringIO()
+    writer = csv.writer(output)
+
+    ky_bao_cao = f"Tháng {thang}/{nam}" if thang else f"Năm {nam}"
+    writer.writerow([f"BÁO CÁO THỐNG KÊ SPA - {ky_bao_cao}"])
+    writer.writerow([])
+
+    writer.writerow([f"I. DOANH THU THEO THÁNG (NĂM {nam})"])
+    writer.writerow(["Tháng", "Số hóa đơn", "Doanh thu (VNĐ)"])
+    tong_hd = 0
+    tong_dt = 0
+    for r in tk_thang:
+        dt = round(r.doanh_thu or 0)
+        writer.writerow([f"Tháng {int(r.thang)}", r.so_hoa_don, dt])
+        tong_hd += r.so_hoa_don
+        tong_dt += dt
+    writer.writerow(["Tổng cộng", tong_hd, tong_dt])
+    writer.writerow([])
+
+    writer.writerow([f"II. THỐNG KÊ DỊCH VỤ ({ky_bao_cao})"])
+    writer.writerow(["Mã dịch vụ", "Tên dịch vụ", "Số lượt", "Doanh thu (VNĐ)"])
+    tong_luot = 0
+    tong_dt_dv = 0
+    for dv in tk_dich_vu:
+        dt_dv = round(dv.doanh_thu or 0)
+        writer.writerow([dv.ma_dich_vu, dv.ten_dich_vu, dv.so_luot, dt_dv])
+        tong_luot += dv.so_luot
+        tong_dt_dv += dt_dv
+    writer.writerow(["", "Tổng cộng", tong_luot, tong_dt_dv])
+
+    ten_file = f"bao_cao_spa_{nam}_T{thang}.csv" if thang else f"bao_cao_spa_{nam}.csv"
+    return Response(
+        output.getvalue().encode("utf-8-sig"),
+        mimetype="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f"attachment; filename={ten_file}"}
     )
 
 
@@ -668,34 +768,14 @@ def qtv_xoa_nhan_vien(nv_id):
         return redirect(url_for("qtv_nhan_vien", err_msg=err_msg))
     return redirect(url_for("qtv_nhan_vien", msg="Đã xóa tài khoản nhân viên."))
 
-@app.route("/khach-hang/hoa-don")
-@login_required
-@role_required(VaiTro.KHACH_HANG)
-def khach_hang_hoa_don():
-    trang_thai = request.args.get("trang_thai", "")
 
-    return render_template(
-        "khach_hang_hoa_don.html",
-        page_name="Hóa đơn của tôi",
-        err_msg=request.args.get("err_msg"),
-        trang_thai=trang_thai,
-        ds_hoa_don=dao.load_hoa_don_khach(current_user.id, trang_thai)
-    )
+# ==============================================================================
+# 8. XỬ LÝ LỖI & CHẠY ỨNG DỤNG
+# ==============================================================================
+@app.errorhandler(403)
+def forbidden(e):
+    return "<h3>403 - Không có quyền truy cập</h3><a href='/'>Quay về trang của bạn</a>", 403
 
-
-@app.route("/khach-hang/hoa-don/<int:hd_id>")
-@login_required
-@role_required(VaiTro.KHACH_HANG)
-def khach_hang_chi_tiet_hoa_don(hd_id):
-    hd = dao.get_hoa_don_by_id(hd_id)
-    if not hd or hd.khach_hang_id != current_user.id:
-        return redirect(url_for("khach_hang_hoa_don", err_msg="Không tìm thấy hóa đơn."))
-
-    return render_template(
-        "khach_hang_chi_tiet_hoa_don.html",
-        page_name=f"Chi tiết hóa đơn #{hd.id}",
-        hd=hd
-    )
 
 if __name__ == "__main__":
     app.run(debug=True)

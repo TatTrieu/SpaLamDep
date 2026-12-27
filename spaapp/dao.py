@@ -1,16 +1,19 @@
 import hashlib
 import re
-import cloudinary.uploader
 from datetime import datetime, time, timedelta
-from spaapp import db
+import cloudinary.uploader
 from sqlalchemy import func, extract
+from spaapp import db
 from spaapp.models import (
-                                NguoiDung, KhachHang, LeTan, KyThuatVien, ThuNgan, QuanTriVien, QuanLy,
-                                DichVu, DatLich, ThongBao, QuyDinh, TrangThaiLich,
-                                PhieuDichVu, ChinhSachGiamGia, HoaDon, ChiTietHoaDon, TrangThaiTT, PhuongThuc, VaiTro
-                            )
+    NguoiDung, KhachHang, LeTan, KyThuatVien, ThuNgan, QuanTriVien, QuanLy,
+    DichVu, DatLich, ThongBao, QuyDinh, TrangThaiLich,
+    PhieuDichVu, ChinhSachGiamGia, HoaDon, ChiTietHoaDon, TrangThaiTT, PhuongThuc, VaiTro
+)
 
 
+# ==============================================================================
+# 1. TÀI KHOẢN, XÁC THỰC & HỒ SƠ CÁ NHÂN
+# ==============================================================================
 def hash_md5(password):
     return hashlib.md5(password.strip().encode("utf-8")).hexdigest()
 
@@ -67,7 +70,7 @@ def register_customer(ho_ten, sdt, tai_khoan, mat_khau, nhap_lai, avatar=None):
     if errors:
         return None, errors, False
 
-    mk_md5 = hashlib.md5(mat_khau.encode("utf-8")).hexdigest()
+    mk_md5 = hash_md5(mat_khau)
 
     # Chỉ upload ảnh lên Cloudinary khi thông tin hợp lệ
     avatar_url = None
@@ -99,7 +102,61 @@ def register_customer(ho_ten, sdt, tai_khoan, mat_khau, nhap_lai, avatar=None):
     db.session.commit()
     return khach_moi, {}, False
 
-# --- CHẶNG 3: ĐẶT LỊCH & PHÂN CÔNG ---
+
+def cap_nhat_ho_so(user_id, ho_ten, avatar=None, sdt=None):
+    user = NguoiDung.query.get(user_id)
+    if not user:
+        return "Không tìm thấy tài khoản."
+
+    ho_ten = ho_ten.strip()
+    if not ho_ten:
+        return "Họ tên không được để trống."
+
+    if user.vai_tro == VaiTro.KHACH_HANG and sdt is not None:
+        sdt = sdt.strip()
+        if not sdt.isdigit() or len(sdt) < 10 or len(sdt) > 11:
+            return "Số điện thoại phải gồm 10 hoặc 11 chữ số."
+
+        trung = KhachHang.query.filter(
+            KhachHang.so_dien_thoai == sdt,
+            KhachHang.id != user.id
+        ).first()
+        if trung:
+            return "Số điện thoại này đã thuộc về khách hàng khác."
+
+        user.so_dien_thoai = sdt
+
+    user.ho_ten = ho_ten
+    if avatar and avatar.filename:
+        res = cloudinary.uploader.upload(avatar)
+        user.avatar = res["secure_url"]
+
+    db.session.commit()
+    return None
+
+
+def doi_mat_khau(user_id, mat_khau_cu, mat_khau_moi, nhap_lai):
+    user = NguoiDung.query.get(user_id)
+    if not user:
+        return "Không tìm thấy tài khoản."
+
+    if user.mat_khau != hash_md5(mat_khau_cu):
+        return "Mật khẩu hiện tại không đúng."
+
+    if len(mat_khau_moi) < 6:
+        return "Mật khẩu mới phải có ít nhất 6 ký tự."
+
+    if mat_khau_moi != nhap_lai:
+        return "Mật khẩu nhập lại không khớp."
+
+    user.mat_khau = hash_md5(mat_khau_moi)
+    db.session.commit()
+    return None
+
+
+# ==============================================================================
+# 2. DỮ LIỆU DÙNG CHUNG & HÀM KIỂM TRA LỊCH
+# ==============================================================================
 def get_quy_dinh():
     return QuyDinh.query.first()
 
@@ -218,6 +275,48 @@ def goi_y_gio_trong(dich_vu_id, ngay_str, ktv_id=None):
     return ket_qua
 
 
+# ==============================================================================
+# 3. KHÁCH HÀNG & LỄ TÂN: ĐẶT LỊCH, ĐỔI LỊCH, HỦY LỊCH & PHÂN CÔNG
+# ==============================================================================
+def get_dat_lich_by_id(lich_id):
+    return DatLich.query.get(lich_id)
+
+
+def load_lich_khach(khach_hang_id):
+    return DatLich.query.filter_by(khach_hang_id=khach_hang_id).order_by(DatLich.thoi_gian.desc()).all()
+
+
+def load_thong_bao(khach_hang_id):
+    return ThongBao.query.join(DatLich).filter(
+        DatLich.khach_hang_id == khach_hang_id
+    ).order_by(ThongBao.thoi_diem_gui.desc()).limit(10).all()
+
+
+def load_dat_lich(ngay_str=None, trang_thai=None, kw=None):
+    query = DatLich.query.join(KhachHang)
+
+    if ngay_str:
+        try:
+            ngay = datetime.strptime(ngay_str, "%Y-%m-%d").date()
+            query = query.filter(
+                DatLich.thoi_gian >= datetime.combine(ngay, time.min),
+                DatLich.thoi_gian <= datetime.combine(ngay, time.max)
+            )
+        except ValueError:
+            pass
+
+    if trang_thai and trang_thai in TrangThaiLich.__members__:
+        query = query.filter(DatLich.trang_thai == TrangThaiLich[trang_thai])
+
+    if kw:
+        kw = kw.strip()
+        query = query.filter(
+            KhachHang.ho_ten.contains(kw) | KhachHang.so_dien_thoai.contains(kw)
+        )
+
+    return query.order_by(DatLich.thoi_gian.desc()).all()
+
+
 def dat_lich_online(khach_hang_id, dich_vu_id, ngay_str, gio_str):
     if not dich_vu_id or not ngay_str or not gio_str:
         return "Vui lòng nhập đủ dịch vụ, ngày và giờ."
@@ -319,41 +418,6 @@ def tao_lich_truc_tiep(le_tan_id, ho_ten, sdt, dich_vu_id, ngay_str, gio_str, kt
     return None
 
 
-def load_lich_khach(khach_hang_id):
-    return DatLich.query.filter_by(khach_hang_id=khach_hang_id).order_by(DatLich.thoi_gian.desc()).all()
-
-
-def load_thong_bao(khach_hang_id):
-    return ThongBao.query.join(DatLich).filter(
-        DatLich.khach_hang_id == khach_hang_id
-    ).order_by(ThongBao.thoi_diem_gui.desc()).limit(10).all()
-
-
-def load_dat_lich(ngay_str=None, trang_thai=None, kw=None):
-    query = DatLich.query.join(KhachHang)
-
-    if ngay_str:
-        try:
-            ngay = datetime.strptime(ngay_str, "%Y-%m-%d").date()
-            query = query.filter(
-                DatLich.thoi_gian >= datetime.combine(ngay, time.min),
-                DatLich.thoi_gian <= datetime.combine(ngay, time.max)
-            )
-        except ValueError:
-            pass
-
-    if trang_thai and trang_thai in TrangThaiLich.__members__:
-        query = query.filter(DatLich.trang_thai == TrangThaiLich[trang_thai])
-
-    if kw:
-        kw = kw.strip()
-        query = query.filter(
-            KhachHang.ho_ten.contains(kw) | KhachHang.so_dien_thoai.contains(kw)
-        )
-
-    return query.order_by(DatLich.thoi_gian.desc()).all()
-
-
 def phan_cong_ktv(lich_id, le_tan_id, ktv_id):
     lich = DatLich.query.get(lich_id)
     if not lich:
@@ -380,24 +444,6 @@ def phan_cong_ktv(lich_id, le_tan_id, ktv_id):
     db.session.commit()
     return None
 
-
-def huy_lich(lich_id, le_tan_id=None, khach_hang_id=None):
-    lich = DatLich.query.get(lich_id)
-    if not lich:
-        return "Không tìm thấy lịch đặt."
-    if khach_hang_id and lich.khach_hang_id != khach_hang_id:
-        return "Bạn không có quyền hủy lịch này."
-    if lich.trang_thai in (TrangThaiLich.DA_HUY, TrangThaiLich.HOAN_THANH):
-        return "Không thể hủy lịch đã hoàn thành hoặc đã hủy."
-    if lich.phieu_dich_vu:
-        return "Không thể hủy lịch đã có phiếu dịch vụ."
-
-    lich.trang_thai = TrangThaiLich.DA_HUY
-    if le_tan_id:
-        lich.le_tan_id = le_tan_id
-    tao_thong_bao(lich.id, f"Lịch {lich.dich_vu.ten_dich_vu} lúc {lich.thoi_gian.strftime('%d/%m/%Y %H:%M')} đã bị hủy.")
-    db.session.commit()
-    return None
 
 def doi_lich(lich_id, ngay_str, gio_str, dich_vu_id=None, khach_hang_id=None, le_tan_id=None):
     lich = DatLich.query.get(lich_id)
@@ -455,7 +501,29 @@ def doi_lich(lich_id, ngay_str, gio_str, dich_vu_id=None, khach_hang_id=None, le
     db.session.commit()
     return None
 
-# --- CHẶNG 4: LỊCH LÀM VIỆC KTV & LẬP PHIẾU DỊCH VỤ ---
+
+def huy_lich(lich_id, le_tan_id=None, khach_hang_id=None):
+    lich = DatLich.query.get(lich_id)
+    if not lich:
+        return "Không tìm thấy lịch đặt."
+    if khach_hang_id and lich.khach_hang_id != khach_hang_id:
+        return "Bạn không có quyền hủy lịch này."
+    if lich.trang_thai in (TrangThaiLich.DA_HUY, TrangThaiLich.HOAN_THANH):
+        return "Không thể hủy lịch đã hoàn thành hoặc đã hủy."
+    if lich.phieu_dich_vu:
+        return "Không thể hủy lịch đã có phiếu dịch vụ."
+
+    lich.trang_thai = TrangThaiLich.DA_HUY
+    if le_tan_id:
+        lich.le_tan_id = le_tan_id
+    tao_thong_bao(lich.id, f"Lịch {lich.dich_vu.ten_dich_vu} lúc {lich.thoi_gian.strftime('%d/%m/%Y %H:%M')} đã bị hủy.")
+    db.session.commit()
+    return None
+
+
+# ==============================================================================
+# 4. KỸ THUẬT VIÊN: LỊCH LÀM VIỆC & PHIẾU DỊCH VỤ
+# ==============================================================================
 def load_lich_ktv(ktv_id, ngay_str=None, trang_thai=None):
     query = DatLich.query.filter(
         DatLich.ky_thuat_vien_id == ktv_id,
@@ -463,11 +531,14 @@ def load_lich_ktv(ktv_id, ngay_str=None, trang_thai=None):
     )
 
     if ngay_str:
-        ngay = datetime.strptime(ngay_str, "%Y-%m-%d").date()
-        query = query.filter(
-            DatLich.thoi_gian >= datetime.combine(ngay, time.min),
-            DatLich.thoi_gian <= datetime.combine(ngay, time.max)
-        )
+        try:
+            ngay = datetime.strptime(ngay_str, "%Y-%m-%d").date()
+            query = query.filter(
+                DatLich.thoi_gian >= datetime.combine(ngay, time.min),
+                DatLich.thoi_gian <= datetime.combine(ngay, time.max)
+            )
+        except ValueError:
+            pass
 
     if trang_thai == "DA_XAC_NHAN":
         query = query.filter(DatLich.trang_thai == TrangThaiLich.DA_XAC_NHAN)
@@ -475,10 +546,6 @@ def load_lich_ktv(ktv_id, ngay_str=None, trang_thai=None):
         query = query.filter(DatLich.trang_thai == TrangThaiLich.HOAN_THANH)
 
     return query.order_by(DatLich.thoi_gian.asc()).all()
-
-
-def get_dat_lich_by_id(lich_id):
-    return DatLich.query.get(lich_id)
 
 
 def get_phieu_by_lich(lich_id):
@@ -518,7 +585,10 @@ def lap_phieu_dich_vu(lich_id, ktv_id, thoi_luong_str, ghi_chu="", phan_hoi=""):
     db.session.commit()
     return None
 
-# --- CHẶNG 5: THU NGÂN - LẬP HÓA ĐƠN & THANH TOÁN ---
+
+# ==============================================================================
+# 5. THU NGÂN & KHÁCH HÀNG: HÓA ĐƠN & THANH TOÁN
+# ==============================================================================
 def load_giam_gia():
     return ChinhSachGiamGia.query.all()
 
@@ -536,6 +606,38 @@ def load_phieu_chua_lap_hd(kw=None):
         )
 
     return query.order_by(DatLich.thoi_gian.desc()).all()
+
+
+def load_hoa_don(trang_thai=None, kw=None):
+    query = HoaDon.query.join(KhachHang)
+
+    if trang_thai == "CHUA_THANH_TOAN":
+        query = query.filter(HoaDon.trang_thai == TrangThaiTT.CHUA_THANH_TOAN)
+    elif trang_thai == "DA_THANH_TOAN":
+        query = query.filter(HoaDon.trang_thai == TrangThaiTT.DA_THANH_TOAN)
+
+    if kw:
+        kw = kw.strip()
+        query = query.filter(
+            KhachHang.ho_ten.contains(kw) | KhachHang.so_dien_thoai.contains(kw)
+        )
+
+    return query.order_by(HoaDon.ngay_lap.desc()).all()
+
+
+def load_hoa_don_khach(khach_hang_id, trang_thai=None):
+    query = HoaDon.query.filter_by(khach_hang_id=khach_hang_id)
+
+    if trang_thai == "CHUA_THANH_TOAN":
+        query = query.filter(HoaDon.trang_thai == TrangThaiTT.CHUA_THANH_TOAN)
+    elif trang_thai == "DA_THANH_TOAN":
+        query = query.filter(HoaDon.trang_thai == TrangThaiTT.DA_THANH_TOAN)
+
+    return query.order_by(HoaDon.ngay_lap.desc()).all()
+
+
+def get_hoa_don_by_id(hd_id):
+    return HoaDon.query.get(hd_id)
 
 
 def lap_hoa_don(thu_ngan_id, ds_phieu_id, giam_gia_id=None):
@@ -599,36 +701,6 @@ def lap_hoa_don(thu_ngan_id, ds_phieu_id, giam_gia_id=None):
     return hd, None
 
 
-def load_hoa_don(trang_thai=None, kw=None):
-    query = HoaDon.query.join(KhachHang)
-
-    if trang_thai == "CHUA_THANH_TOAN":
-        query = query.filter(HoaDon.trang_thai == TrangThaiTT.CHUA_THANH_TOAN)
-    elif trang_thai == "DA_THANH_TOAN":
-        query = query.filter(HoaDon.trang_thai == TrangThaiTT.DA_THANH_TOAN)
-
-    if kw:
-        kw = kw.strip()
-        query = query.filter(
-            KhachHang.ho_ten.contains(kw) | KhachHang.so_dien_thoai.contains(kw)
-        )
-
-    return query.order_by(HoaDon.ngay_lap.desc()).all()
-
-def load_hoa_don_khach(khach_hang_id, trang_thai=None):
-    query = HoaDon.query.filter_by(khach_hang_id=khach_hang_id)
-
-    if trang_thai == "CHUA_THANH_TOAN":
-        query = query.filter(HoaDon.trang_thai == TrangThaiTT.CHUA_THANH_TOAN)
-    elif trang_thai == "DA_THANH_TOAN":
-        query = query.filter(HoaDon.trang_thai == TrangThaiTT.DA_THANH_TOAN)
-
-    return query.order_by(HoaDon.ngay_lap.desc()).all()
-
-def get_hoa_don_by_id(hd_id):
-    return HoaDon.query.get(hd_id)
-
-
 def xac_nhan_thanh_toan(hd_id, phuong_thuc):
     hd = HoaDon.query.get(hd_id)
     if not hd:
@@ -646,7 +718,6 @@ def xac_nhan_thanh_toan(hd_id, phuong_thuc):
     hd.trang_thai = TrangThaiTT.DA_THANH_TOAN
     hd.ngay_thanh_toan = datetime.now()
 
-    # Gửi thông báo thanh toán thành công cho khách
     for ct in hd.chi_tiet:
         tao_thong_bao(
             ct.phieu_dich_vu.dat_lich_id,
@@ -656,57 +727,10 @@ def xac_nhan_thanh_toan(hd_id, phuong_thuc):
     db.session.commit()
     return None
 
-def cap_nhat_ho_so(user_id, ho_ten, avatar=None, sdt=None):
-    user = NguoiDung.query.get(user_id)
-    if not user:
-        return "Không tìm thấy tài khoản."
 
-    ho_ten = ho_ten.strip()
-    if not ho_ten:
-        return "Họ tên không được để trống."
-
-    if user.vai_tro == VaiTro.KHACH_HANG and sdt is not None:
-        sdt = sdt.strip()
-        if not sdt.isdigit() or len(sdt) < 10 or len(sdt) > 11:
-            return "Số điện thoại phải gồm 10 hoặc 11 chữ số."
-
-        trung = KhachHang.query.filter(
-            KhachHang.so_dien_thoai == sdt,
-            KhachHang.id != user.id
-        ).first()
-        if trung:
-            return "Số điện thoại này đã thuộc về khách hàng khác."
-
-        user.so_dien_thoai = sdt
-
-    user.ho_ten = ho_ten
-    if avatar and avatar.filename:
-        res = cloudinary.uploader.upload(avatar)
-        user.avatar = res["secure_url"]
-
-    db.session.commit()
-    return None
-
-def doi_mat_khau(user_id, mat_khau_cu, mat_khau_moi, nhap_lai):
-    user = NguoiDung.query.get(user_id)
-    if not user:
-        return "Không tìm thấy tài khoản."
-
-    mk_cu_md5 = hashlib.md5(mat_khau_cu.encode("utf-8")).hexdigest()
-    if user.mat_khau != mk_cu_md5:
-        return "Mật khẩu hiện tại không đúng."
-
-    if len(mat_khau_moi) < 6:
-        return "Mật khẩu mới phải có ít nhất 6 ký tự."
-
-    if mat_khau_moi != nhap_lai:
-        return "Mật khẩu nhập lại không khớp."
-
-    user.mat_khau = hashlib.md5(mat_khau_moi.encode("utf-8")).hexdigest()
-    db.session.commit()
-    return None
-
-# --- CHẶNG 6: QUẢN LÝ SPA (QUY ĐỊNH, GIẢM GIÁ, DỊCH VỤ) ---
+# ==============================================================================
+# 6. QUẢN LÝ SPA: QUY ĐỊNH, GIẢM GIÁ & DỊCH VỤ
+# ==============================================================================
 def cap_nhat_quy_dinh(muc_vat_str, gioi_han_str, giam_toi_da_str, mo_cua_str, dong_cua_str):
     qd = get_quy_dinh()
     if not qd:
@@ -847,7 +871,10 @@ def xoa_dich_vu(dv_id):
     db.session.commit()
     return None
 
-# --- CHẶNG 7: QUẢN TRỊ VIÊN (NHÂN VIÊN & BÁO CÁO THỐNG KÊ) ---
+
+# ==============================================================================
+# 7. QUẢN TRỊ VIÊN: NHÂN VIÊN & BÁO CÁO THỐNG KÊ
+# ==============================================================================
 def load_nhan_vien(vai_tro=None, kw=None):
     query = NguoiDung.query.filter(NguoiDung.vai_tro != VaiTro.KHACH_HANG)
 
@@ -930,7 +957,6 @@ def xoa_nhan_vien(nv_id, current_user_id):
     if nv.vai_tro == VaiTro.QUAN_LY:
         return "Không thể xóa tài khoản Quản lý Spa."
 
-    # Kiểm tra nhân viên đã phát sinh dữ liệu lịch đặt hoặc hóa đơn chưa
     co_lich = DatLich.query.filter(
         (DatLich.le_tan_id == nv.id) | (DatLich.ky_thuat_vien_id == nv.id)
     ).first()
