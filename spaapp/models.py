@@ -4,7 +4,7 @@ from datetime import datetime, time
 from flask_login import UserMixin
 from sqlalchemy import (
     Column, Integer, String, Float, DateTime, Time, Text,
-    ForeignKey, Enum, CheckConstraint, text
+    ForeignKey, Enum, CheckConstraint, text, Boolean
 )
 from sqlalchemy.orm import relationship
 from spaapp import db, app
@@ -102,11 +102,13 @@ class DichVu(db.Model):
     __tablename__ = "dich_vu"
 
     id = Column(Integer, primary_key=True, autoincrement=True)
-    ma_dich_vu = Column(String(20), unique=True, nullable=False)  # C4
+    ma_dich_vu = Column(String(20), nullable=False)  # C4
     ten_dich_vu = Column(String(150), nullable=False)
     thoi_luong = Column(Integer, nullable=False)                  # C5: 15 - 120 phút
     gia = Column(Float, nullable=False)
-
+    dang_hoat_dong = Column(Boolean, default=True)
+    trang_thai = Column(String(50), default="Đang hoạt động")
+    ngay_cap_nhat = Column(DateTime, default=datetime.now)
     __table_args__ = (
         CheckConstraint("thoi_luong >= 15 AND thoi_luong <= 120", name="ck_dv_thoiluong"),
         CheckConstraint("gia >= 0", name="ck_dv_gia"),
@@ -222,6 +224,8 @@ class QuyDinh(db.Model):
     giam_gia_toi_da = Column(Float, nullable=False, default=20.0)
     gio_mo_cua = Column(Time, nullable=False, default=time(8, 0))
     gio_dong_cua = Column(Time, nullable=False, default=time(20, 0))
+    dang_ap_dung = Column(Boolean, default=True)
+    ngay_ap_dung = Column(DateTime, default=datetime.now)
 
     __table_args__ = (
         CheckConstraint("muc_vat >= 0 AND muc_vat <= 100", name="ck_qd_vat"),

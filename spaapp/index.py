@@ -539,7 +539,8 @@ def quan_ly_quy_dinh():
             request.form.get("gioi_han_khach_ngay", ""),
             request.form.get("giam_gia_toi_da", ""),
             request.form.get("gio_mo_cua", ""),
-            request.form.get("gio_dong_cua", "")
+            request.form.get("gio_dong_cua", ""),
+            quan_ly_id=current_user.id
         )
         if not err_msg:
             return redirect(url_for("quan_ly_quy_dinh", msg="Cập nhật quy định hệ thống thành công!"))
@@ -553,6 +554,7 @@ def quan_ly_quy_dinh():
         msg=msg,
         err_msg=err_msg,
         qd=dao.get_quy_dinh(),
+        ds_lich_su_qd=dao.load_lich_su_quy_dinh(),
         ds_giam_gia=dao.load_giam_gia(),
         gg_sua=gg_sua
     )
@@ -589,6 +591,8 @@ def quan_ly_dich_vu():
     kw = request.args.get("kw", "")
     edit_id = request.args.get("edit_id")
     dv_sua = dao.get_dich_vu_by_id(int(edit_id)) if edit_id else None
+    if dv_sua and not dv_sua.dang_hoat_dong:
+        dv_sua = None
 
     return render_template(
         "quan_ly_dich_vu.html",
@@ -597,6 +601,7 @@ def quan_ly_dich_vu():
         err_msg=request.args.get("err_msg"),
         kw=kw,
         ds_dich_vu=dao.load_dich_vu(kw),
+        ds_lich_su_dv=dao.load_lich_su_dich_vu(kw),
         dv_sua=dv_sua
     )
 

@@ -100,4 +100,45 @@
         </table>
     </div>
 </div>
+
+<!-- Lịch sử dịch vụ đã sửa / đã xóa -->
+<div class="card mt-3">
+    <div class="card-body">
+        <h5 class="text-spa mb-3">Lịch sử dịch vụ đã sửa / đã xóa</h5>
+        <table class="table table-bordered align-middle">
+            <thead>
+                <tr>
+                    <th>Mã DV</th>
+                    <th>Tên dịch vụ</th>
+                    <th>Thời lượng</th>
+                    <th>Giá</th>
+                    <th>Trạng thái</th>
+                    <th>Thời điểm lưu</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for dv in ds_lich_su_dv %}
+                <tr>
+                    <td><b>{{ dv.ma_dich_vu }}</b></td>
+                    <td>{{ dv.ten_dich_vu }}</td>
+                    <td>{{ dv.thoi_luong }} phút</td>
+                    <td>{{ "{:,.0f}".format(dv.gia) }}đ</td>
+                    <td>
+                        {% if dv.trang_thai == 'Đã xóa' %}
+                            <span class="badge bg-danger">Đã xóa</span>
+                        {% else %}
+                            <span class="badge bg-secondary">{{ dv.trang_thai or 'Bản cũ (đã sửa)' }}</span>
+                        {% endif %}
+                    </td>
+                    <td>{{ dv.ngay_cap_nhat.strftime('%d/%m/%Y %H:%M') if dv.ngay_cap_nhat else '-' }}</td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="6" class="text-center">Chưa có dịch vụ cũ hoặc đã xóa.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
 {% endblock %}

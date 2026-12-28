@@ -106,4 +106,47 @@
         </table>
     </div>
 </div>
+
+<!-- Lịch sử thay đổi quy định -->
+<div class="card mt-3">
+    <div class="card-body">
+        <h5 class="text-spa mb-3">Lịch sử thay đổi quy định</h5>
+        <table class="table table-bordered align-middle">
+            <thead>
+                <tr>
+                    <th>STT</th>
+                    <th>Thời điểm áp dụng</th>
+                    <th>VAT (%)</th>
+                    <th>Giới hạn khách/KTV</th>
+                    <th>Giảm tối đa (%)</th>
+                    <th>Giờ mở - đóng cửa</th>
+                    <th>Trạng thái</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for ls in ds_lich_su_qd %}
+                <tr>
+                    <td>{{ loop.index }}</td>
+                    <td>{{ ls.ngay_ap_dung.strftime('%d/%m/%Y %H:%M') if ls.ngay_ap_dung else '-' }}</td>
+                    <td>{{ ls.muc_vat }}%</td>
+                    <td>{{ ls.gioi_han_khach_ngay }} khách/ngày</td>
+                    <td>{{ ls.giam_gia_toi_da }}%</td>
+                    <td>{{ ls.gio_mo_cua.strftime('%H:%M') }} - {{ ls.gio_dong_cua.strftime('%H:%M') }}</td>
+                    <td>
+                        {% if ls.dang_ap_dung %}
+                            <span class="badge bg-success">Đang áp dụng</span>
+                        {% else %}
+                            <span class="badge bg-secondary">Hết hiệu lực</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="7" class="text-center">Chưa có lịch sử quy định.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
 {% endblock %}

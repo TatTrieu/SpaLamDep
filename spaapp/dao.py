@@ -158,17 +158,32 @@ def doi_mat_khau(user_id, mat_khau_cu, mat_khau_moi, nhap_lai):
 # 2. DỮ LIỆU DÙNG CHUNG & HÀM KIỂM TRA LỊCH
 # ==============================================================================
 def get_quy_dinh():
-    return QuyDinh.query.first()
+    qd = QuyDinh.query.filter_by(dang_ap_dung=True).order_by(QuyDinh.id.desc()).first()
+    return qd or QuyDinh.query.order_by(QuyDinh.id.desc()).first()
+
+
+def load_lich_su_quy_dinh():
+    return QuyDinh.query.order_by(QuyDinh.ngay_ap_dung.desc(), QuyDinh.id.desc()).all()
 
 
 def load_dich_vu(kw=None):
-    query = DichVu.query
+    query = DichVu.query.filter_by(dang_hoat_dong=True)
     if kw:
         kw = kw.strip()
         query = query.filter(
             DichVu.ten_dich_vu.contains(kw) | DichVu.ma_dich_vu.contains(kw)
         )
     return query.order_by(DichVu.id.asc()).all()
+
+
+def load_lich_su_dich_vu(kw=None):
+    query = DichVu.query.filter_by(dang_hoat_dong=False)
+    if kw:
+        kw = kw.strip()
+        query = query.filter(
+            DichVu.ten_dich_vu.contains(kw) | DichVu.ma_dich_vu.contains(kw)
+        )
+    return query.order_by(DichVu.ngay_cap_nhat.desc(), DichVu.id.desc()).all()
 
 
 def load_ktv():
@@ -322,8 +337,8 @@ def dat_lich_online(khach_hang_id, dich_vu_id, ngay_str, gio_str):
         return "Vui lòng nhập đủ dịch vụ, ngày và giờ."
 
     dv = DichVu.query.get(int(dich_vu_id))
-    if not dv:
-        return "Dịch vụ không tồn tại."
+    if not dv or not dv.dang_hoat_dong:
+        return "Dịch vụ không tồn tại hoặc đã ngừng hoạt động."
 
     try:
         thoi_gian = datetime.strptime(f"{ngay_str} {gio_str}", "%Y-%m-%d %H:%M")
@@ -368,8 +383,8 @@ def tao_lich_truc_tiep(le_tan_id, ho_ten, sdt, dich_vu_id, ngay_str, gio_str, kt
         return "Vui lòng nhập đủ dịch vụ, ngày và giờ."
 
     dv = DichVu.query.get(int(dich_vu_id))
-    if not dv:
-        return "Dịch vụ không tồn tại."
+    if not dv or not dv.dang_hoat_dong:
+        return "Dịch vụ không tồn tại hoặc đã ngừng hoạt động."
 
     try:
         thoi_gian = datetime.strptime(f"{ngay_str} {gio_str}", "%Y-%m-%d %H:%M")
@@ -731,11 +746,7 @@ def xac_nhan_thanh_toan(hd_id, phuong_thuc):
 # ==============================================================================
 # 6. QUẢN LÝ SPA: QUY ĐỊNH, GIẢM GIÁ & DỊCH VỤ
 # ==============================================================================
-def cap_nhat_quy_dinh(muc_vat_str, gioi_han_str, giam_toi_da_str, mo_cua_str, dong_cua_str):
-    qd = get_quy_dinh()
-    if not qd:
-        return "Không tìm thấy bảng quy định."
-
+def cap_nhat_quy_dinh(muc_vat_str, gioi_han_str, giam_toi_da_str, mo_cua_str, dong_cua_str, quan_ly_id=None):
     try:
         muc_vat = float(muc_vat_str)
         gioi_han = int(gioi_han_str)
@@ -759,11 +770,30 @@ def cap_nhat_quy_dinh(muc_vat_str, gioi_han_str, giam_toi_da_str, mo_cua_str, do
     if gio_mo >= gio_dong:
         return "Giờ mở cửa phải nhỏ hơn giờ đóng cửa."
 
-    qd.muc_vat = muc_vat
-    qd.gioi_han_khach_ngay = gioi_han
-    qd.giam_gia_toi_da = giam_toi_da
-    qd.gio_mo_cua = gio_mo
-    qd.gio_dong_cua = gio_dong
+    qd_cu = get_quy_dinh()
+    # Nếu không có giá trị nào thay đổi thì không tạo thêm dòng lịch sử thừa
+    if (qd_cu and qd_cu.muc_vat == muc_vat and qd_cu.gioi_han_khach_ngay == gioi_han
+            and qd_cu.giam_gia_toi_da == giam_toi_da and qd_cu.gio_mo_cua == gio_mo
+            and qd_cu.gio_dong_cua == gio_dong):
+        return None
+
+    # Đánh dấu các bản quy định cũ hết hiệu lực
+    QuyDinh.query.filter_by(dang_ap_dung=True).update({"dang_ap_dung": False})
+
+    # Tạo bản quy định mới áp dụng từ thời điểm hiện tại
+    qd_moi = QuyDinh(
+        muc_vat=muc_vat,
+        gioi_han_khach_ngay=gioi_han,
+        giam_gia_toi_da=giam_toi_da,
+        gio_mo_cua=gio_mo,
+        gio_dong_cua=gio_dong,
+        dang_ap_dung=True,
+        ngay_ap_dung=datetime.now()
+    )
+    if hasattr(QuyDinh, "quan_ly_id"):
+        qd_moi.quan_ly_id = quan_ly_id or (qd_cu.quan_ly_id if qd_cu else None)
+
+    db.session.add(qd_moi)
     db.session.commit()
     return None
 
@@ -837,21 +867,47 @@ def luu_dich_vu(dv_id, ma_dv, ten_dv, thoi_luong_str, gia_str):
     if gia < 0:
         return "Giá dịch vụ không được âm."
 
-    # Kiểm tra trùng mã dịch vụ (C4)
-    trung = DichVu.query.filter_by(ma_dich_vu=ma_dv).first()
+    # Chỉ kiểm tra trùng mã trong các dịch vụ đang hoạt động (C4)
+    trung = DichVu.query.filter_by(ma_dich_vu=ma_dv, dang_hoat_dong=True).first()
     if trung and (not dv_id or trung.id != int(dv_id)):
-        return f"Mã dịch vụ {ma_dv} đã tồn tại."
+        return f"Mã dịch vụ {ma_dv} đang được sử dụng."
 
     if dv_id:
-        dv = DichVu.query.get(int(dv_id))
-        if not dv:
-            return "Không tìm thấy dịch vụ."
-        dv.ma_dich_vu = ma_dv
-        dv.ten_dich_vu = ten_dv
-        dv.thoi_luong = thoi_luong
-        dv.gia = gia
+        dv_cu = DichVu.query.get(int(dv_id))
+        if not dv_cu or not dv_cu.dang_hoat_dong:
+            return "Không tìm thấy dịch vụ đang hoạt động."
+
+        # Nếu thông tin giống hệt bản cũ thì không tạo bản mới thừa
+        if (dv_cu.ma_dich_vu == ma_dv and dv_cu.ten_dich_vu == ten_dv
+                and dv_cu.thoi_luong == thoi_luong and dv_cu.gia == gia):
+            return None
+
+        # Giữ lại bản cũ trong lịch sử
+        dv_cu.dang_hoat_dong = False
+        dv_cu.trang_thai = "Bản cũ (đã sửa)"
+        dv_cu.ngay_cap_nhat = datetime.now()
+
+        # Tạo bản mới đang hoạt động
+        dv_moi = DichVu(
+            ma_dich_vu=ma_dv,
+            ten_dich_vu=ten_dv,
+            thoi_luong=thoi_luong,
+            gia=gia,
+            dang_hoat_dong=True,
+            trang_thai="Đang hoạt động",
+            ngay_cap_nhat=datetime.now()
+        )
+        db.session.add(dv_moi)
     else:
-        dv = DichVu(ma_dich_vu=ma_dv, ten_dich_vu=ten_dv, thoi_luong=thoi_luong, gia=gia)
+        dv = DichVu(
+            ma_dich_vu=ma_dv,
+            ten_dich_vu=ten_dv,
+            thoi_luong=thoi_luong,
+            gia=gia,
+            dang_hoat_dong=True,
+            trang_thai="Đang hoạt động",
+            ngay_cap_nhat=datetime.now()
+        )
         db.session.add(dv)
 
     db.session.commit()
@@ -860,17 +916,15 @@ def luu_dich_vu(dv_id, ma_dv, ten_dv, thoi_luong_str, gia_str):
 
 def xoa_dich_vu(dv_id):
     dv = DichVu.query.get(dv_id)
-    if not dv:
+    if not dv or not dv.dang_hoat_dong:
         return "Không tìm thấy dịch vụ."
 
-    da_dat = DatLich.query.filter_by(dich_vu_id=dv.id).first()
-    if da_dat:
-        return "Không thể xóa vì dịch vụ này đã có khách đặt lịch."
-
-    db.session.delete(dv)
+    # Xóa mềm: vẫn giữ bản ghi trong DB cho lịch đặt, hóa đơn và thống kê cũ
+    dv.dang_hoat_dong = False
+    dv.trang_thai = "Đã xóa"
+    dv.ngay_cap_nhat = datetime.now()
     db.session.commit()
     return None
-
 
 # ==============================================================================
 # 7. QUẢN TRỊ VIÊN: NHÂN VIÊN & BÁO CÁO THỐNG KÊ
